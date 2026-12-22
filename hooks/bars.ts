@@ -47,12 +47,17 @@ export function stackedBar(percent: number): Part[] {
   return [height === 0 ? { text: '▁', color: FREE } : { text: HEIGHTS[height]!, color: levelOf(percent).color }]
 }
 
-/** Draw a lying bar that leaves an eighth of its row free, below it in the upper row of a card and above it in the lower one */
-export function cardBar(percent: number, length: number, row: 'upper' | 'lower', card: string): Part[] {
+/**
+ * Draw a lying bar in one of the two rows of a card, which leaves an eighth of its row free
+ *
+ * The free line goes toward the bar of the other row, or to the edge of the card when the bar is alone
+ */
+export function cardBar(percent: number, length: number, row: 'upper' | 'lower', isAlone: boolean, card: string): Part[] {
+  const isFreeBelow = (row === 'upper') !== isAlone
   return bar(percent, length, CARD_FREE).map(({ text, color }) =>
-    row === 'lower'
-      ? { text: '▇'.repeat(text.length), color }
-      : { text: '▁'.repeat(text.length), color: card, backgroundColor: color },
+    isFreeBelow
+      ? { text: '▁'.repeat(text.length), color: card, backgroundColor: color }
+      : { text: '▇'.repeat(text.length), color },
   )
 }
 

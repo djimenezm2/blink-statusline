@@ -111,6 +111,16 @@ test('the folder leaves its row to the menus of the prompt and to a text of more
   expect(isFolderRowFree('see @src and go', 8, 100)).toBe(false)
 })
 
+test('the free line of a lying bar goes toward the other bar, or to the edge of the card when it is alone', async () => {
+  // A bar with its free line above is drawn with ▇, and with ▁ in the color of the card when it is below
+  const barsOf = (view: View) => cards(view, 150, 5, PET)!.slice(1, 3).map(row => {
+    const line = text(row)
+    return ['ctx', '5h', '7d'].flatMap(name => line.match(new RegExp(`${name} ([▇▁])`))?.slice(1).map(glyph => `${name} ${glyph}`) ?? [])
+  })
+  expect(barsOf(VIEW)).toEqual([['5h ▁'], ['ctx ▁', '7d ▇']])
+  expect(barsOf({ ...VIEW, percents: ONE_LIMIT })).toEqual([['7d ▇'], ['ctx ▁']])
+})
+
 test('the companion has every pose in four rows of the same width, and stands in the middle of them', async () => {
   for (const pose of Object.keys(POSES) as Pose[])
     for (let frame = 0; frame < POSES[pose].frames; frame += 1)

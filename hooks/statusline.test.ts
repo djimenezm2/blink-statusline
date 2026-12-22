@@ -53,7 +53,7 @@ test('figures Claude Code does not have yet are left out', async () => {
 test('every lying bar is as long as its percentage, to the nearest half cell', async () => {
   for (const length of [6, 8, 10, 12, 16])
     for (let percent = 0; percent <= 100; percent += 1) {
-      const drawings = [bar(percent, length), cardBar(percent, length, 'upper', '#262626'), cardBar(percent, length, 'lower', '#262626')]
+      const drawings = [bar(percent, length), cardBar(percent, length, 'upper', false, '#262626'), cardBar(percent, length, 'lower', false, '#262626')]
       for (const drawing of drawings) {
         const [whole, half, free] = drawing.map(part => part.text.length)
         expect(whole! + half! + free!).toBe(length)

@@ -50,7 +50,7 @@ function spread(left: Card, right: [Part, Part]): Card {
 /** Write the model over the context, with how long the session is open and what it cost at the right */
 function modelRows({ model, effort, isFast, seconds, cost, percents: { context } }: View): Card {
   const name = [{ text: model, color: ACCENT, isBold: true }, ...(effort ? [label(` ${effort}`)] : []), ...(isFast ? [label(' fast')] : [])]
-  const used = context === undefined ? [label('—')] : [...cardBar(context, CONTEXT_LENGTH, 'lower', LIGHT_CARD), plain(' '), ...percentText(context)]
+  const used = context === undefined ? [label('—')] : [...cardBar(context, CONTEXT_LENGTH, 'lower', true, LIGHT_CARD), plain(' '), ...percentText(context)]
   const time = seconds < 60 ? `${seconds}s` : shortTime(seconds)
   return spread([[...name, plain(' ')], [label('ctx '), ...used]], [label(`up ${time}`), label(`$${cost.toFixed(2)}`)])
 }
@@ -59,7 +59,7 @@ function modelRows({ model, effort, isFast, seconds, cost, percents: { context }
 function limitRows({ percents, resets }: View): Card | undefined {
   const known = LIMITS.filter(([, key]) => percents[key] !== undefined)
   const rows = known.map(([name, key], i) => {
-    const drawn = cardBar(percents[key]!, LIMIT_LENGTH, i === 0 ? 'upper' : 'lower', DARK_CARD)
+    const drawn = cardBar(percents[key]!, LIMIT_LENGTH, i === 0 ? 'upper' : 'lower', known.length === 1, DARK_CARD)
     return [label(`${name} `), ...drawn, plain(' '), ...percentText(percents[key]!, limitTextWidth(percents))]
   })
   const lefts = known.map(([, key]) => resets[key]).map(left => (left === undefined ? '' : shortTime(left)))
