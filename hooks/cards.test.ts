@@ -82,6 +82,7 @@ test('the pace tells where the use should be and when it runs out before the lim
   expect(paceOf(100, 9000, 18000).runsOutIn).toBe(0)
   expect(drawn(VIEW, 160).join('\n')).toContain('out in ~8h')
   expect(drawn(VIEW, 160).join('\n')).toContain('↻ 1h10m')
+  expect(drawn(VIEW, 160).join('\n')).not.toContain('┃')
 })
 
 test('every creature has every pose in two rows of the same width', async () => {

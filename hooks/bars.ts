@@ -2,7 +2,7 @@ import { plain } from './parts'
 import type { Part } from './parts'
 
 /** The color of a level and the darker one for the tip of its bar, the same with 256 colors and with all */
-export type Level = { color: string; tip: string }
+type Level = { color: string; tip: string }
 
 const GREEN_LEVEL: Level = { color: '#afd7af', tip: '#7faf7f' }
 const YELLOW_LEVEL: Level = { color: '#ffd7af', tip: '#d7af7f' }
@@ -21,15 +21,14 @@ export function levelOf(percent: number): Level {
 }
 
 /** Give how many steps of a bar are in use, the nearest to the percentage, with none only at 0% and all only at 100% */
-export function stepsInUse(percent: number, steps: number): number {
+function stepsInUse(percent: number, steps: number): number {
   if (percent <= 0) return 0
   if (percent >= 100) return steps
   return Math.min(steps - 1, Math.max(1, Math.round((percent / 100) * steps)))
 }
 
 /** Draw a bar of the given length, where the tip is the last cell in use and there is none at 0% nor at 100% */
-export function bar(percent: number, length: number, free = FREE): Part[] {
-  const { color, tip } = levelOf(percent)
+export function bar(percent: number, length: number, free = FREE, { color, tip } = levelOf(percent)): Part[] {
   const used = stepsInUse(percent, length)
   const tips = percent > 0 && percent < 100 ? 1 : 0
   return [

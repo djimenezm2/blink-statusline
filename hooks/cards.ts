@@ -1,5 +1,4 @@
-import { bar, chart, levelOf, percentText, stepsInUse, uprightBar } from './bars'
-import type { Level } from './bars'
+import { bar, chart, levelOf, percentText, uprightBar } from './bars'
 import { ACCENT, branchCounts, layout, shortTime, withShortFolder } from './layout'
 import { paceOf } from './pace'
 import { plain, widthOf } from './parts'
@@ -55,7 +54,8 @@ function roughTime(seconds: number): string {
 const withSpace = (parts: Part[]): Part[] => (parts.length === 0 ? [] : [...parts, plain(' ')])
 
 /** Draw a bar for a card, or nothing when it has no length */
-const cardBar = (percent: number, length: number): Part[] => (length === 0 ? [] : withSpace(bar(percent, length, FREE)))
+const cardBar = (percent: number, length: number, level = levelOf(percent)): Part[] =>
+  length === 0 ? [] : withSpace(bar(percent, length, FREE, level))
 
 function modelRows({ model, effort, isFast, seconds, cost, percents: { context } }: View, size: Size): Card {
   const drawn = context === undefined ? [label('—')] : [...cardBar(context, size.context), ...percentText(context)]
@@ -64,16 +64,6 @@ function modelRows({ model, effort, isFast, seconds, cost, percents: { context }
     [name, [label('ctx '), ...drawn]],
     [[label(seconds < 60 ? `${seconds}s` : shortTime(seconds))], [label(`$${cost.toFixed(2)}`)]],
   )
-}
-
-/** Draw a bar with a white mark where the use should be now */
-function paceBar(percent: number, expected: number, length: number, { color, tip }: Level): Part[] {
-  const used = stepsInUse(percent, length)
-  const mark = Math.min(length - 1, Math.round((expected / 100) * length))
-  return Array.from({ length }, (_, i) => {
-    if (i === mark) return { text: '┃', color: '#ffffff', isBold: true }
-    return { text: '▆', color: i >= used ? FREE : i === used - 1 && percent < 100 ? tip : color }
-  })
 }
 
 /** Write a plan limit with its pace, and when it runs out if that comes before it starts over */
@@ -89,7 +79,7 @@ function limitRow({ percents, resets }: View, [name, key, whole]: (typeof LIMITS
   const end = runsOutIn === undefined ? label(`↻ ${shortTime(left)}`) : { text: `out in ${roughTime(runsOutIn)}`, color: level.color }
   return [
     label(`${name} `),
-    ...withSpace(paceBar(percent, expected, length, level)),
+    ...cardBar(percent, length, level),
     { text: `${Math.round(percent)}%`.padEnd(5), color: level.color, isBold: true },
     end,
   ]
