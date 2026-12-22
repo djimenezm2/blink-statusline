@@ -39,6 +39,6 @@ export type View = Choices & {
 
 declare module 'claude-code' {
   interface PluginState {
-    statusline: { frame: Frame; figures: View | null; companion: Companion; hasFolderRow: boolean }
+    statusline: { frame: Frame; figures: View | null; companion: Companion }
   }
 }

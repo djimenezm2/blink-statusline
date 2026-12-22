@@ -3,9 +3,6 @@ import { ACCENT, dim, label, LIGHT_CARD, onCard, plain, strong, widthOf } from '
 import type { Part } from './parts'
 import type { Branch, View } from '../types'
 
-/** The columns of the prompt box that its text does not use, with one more for the cursor */
-const PROMPT_MARGIN = 4
-
 /** Write a count as 999, 1.2k or 27k so a large repository does not widen the cell */
 function shortCount(count: number): string {
   if (count >= 10000) return `${Math.floor(count / 1000)}k`
@@ -41,14 +38,4 @@ export function folderStrip(view: View, width: number): Part[] {
     return [plain(' '), strong(path), ...(branch === undefined ? [] : [label(' │ '), ...name]), plain(' ')]
   }
   return onCard(rowOf(withShortFolder(view, width, rowOf)), LIGHT_CARD)
-}
-
-/**
- * Tell whether the row over the prompt is free, with the prompt box in a single row and no menu over it
- *
- * The menus open while a command that starts with / or a name after @ is being written
- */
-export function isFolderRowFree(draft: string, cursor: number, columns: number): boolean {
-  const hasMenu = draft.startsWith('/') || /(^|\s)@\S*$/.test(draft.slice(0, cursor))
-  return !hasMenu && !draft.includes('\n') && widthOf([plain(draft)]) < columns - PROMPT_MARGIN
 }
