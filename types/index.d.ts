@@ -23,7 +23,6 @@ export type View = Choices & {
   isFast: boolean
   /** Whether the person asked for less motion */
   isStill: boolean
-  folder: string
   /** The whole folder, which starts with ~ inside the home of the person */
   path: string
   /** The branch, null outside a repository and absent until it is read */

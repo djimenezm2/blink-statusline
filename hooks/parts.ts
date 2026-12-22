@@ -6,6 +6,19 @@ const WIDE = /\p{Emoji_Presentation}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf
 export const plain = (text: string): Part => ({ text })
 export const dim = (text: string): Part => ({ text, isDim: true })
 
+/** The color of the model and of the branch */
+export const ACCENT = '#afafff'
+
+/** The color behind the folder and the first card */
+export const LIGHT_CARD = '#303030'
+
+export const label = (text: string): Part => ({ text, color: '#8a8a8a' })
+export const strong = (text: string): Part => ({ text, color: '#e4e4e4', isBold: true })
+
+/** Paint some parts with the color of a card, except the ones that already have a color behind */
+export const onCard = (parts: Part[], color: string): Part[] =>
+  parts.map(part => ({ ...part, backgroundColor: part.backgroundColor ?? color }))
+
 /** Count the terminal columns some parts take, two for each wide character */
 export function widthOf(parts: Part[]): number {
   const text = parts.map(part => part.text).join('')

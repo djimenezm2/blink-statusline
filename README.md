@@ -16,8 +16,10 @@ A status line that shows the model, the context, the plan limits, the cost, the 
 The original style keeps everything in rows with aligned columns:
 
 ```
-🤖 Opus 5.6 high           │ ⏳ 5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64%  ↻ 2h43m │ ⏱  2h10m  │ 📁 my-app · 🌿 main +2 ~5 ?1
-🧠 ctx ▆▆▆▆▆▆▆▆▆▆▆▆ 36%    │ 📅 7d ▆▆▆▆▆▆▆▆▆▆▆▆ 82%  ↻ 4d15h │ 💰 $12.50 │ ram ▂ 24%  swap   0%   cpu ▄ 45%  disk ▄ 48%
+~/code/my-app · main +2 ~5 ?1
+────────────────────────────────────────────────────────────────────────────────────────────────────
+🤖 Opus 5.6 high           │ ⏳ 5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64% ↻ 2h43m │ ⏱  2h10m  │ ram ▁ 24%  swap ▁ 8%
+🧠 ctx ▆▆▆▆▆▆▆▆▆▆▆▆ 36%    │ 📅 7d ▆▆▆▆▆▆▆▆▆▆▆▆ 82% ↻ 4d15h │ 💰 $12.50 │ cpu ▃ 45%  disk ▃ 48%
 ```
 
 It works on Linux, macOS and Windows. On Windows it needs [Git for Windows](https://git-scm.com/downloads/win).
@@ -84,10 +86,10 @@ claude plugin update statusline@claude-code-statusline
 | 🧠 ctx | How much of the context is in use |
 | ⏳ 5h, 📅 7d | How much of the plan limits is used and the time left until they start over, only when Claude Code sends them |
 | ⏱, 💰 | How long the session has been open and what it cost |
-| 📁, 🌿 | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
+| The row over the prompt | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
 | ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
 
-Colors are green under 70%, yellow from 70% and red from 90%. In the bars that lie down, a darker cell at the end is half a cell. In the original style everything goes in two rows when it fits, and otherwise the folder takes a first row of its own. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
+Colors are green under 70%, yellow from 70% and red from 90%. In the bars that lie down, a darker cell at the end is half a cell. In the original style the figures go in two rows. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
 The time left until a limit starts over is written as `<1m` in its last minute.
 
@@ -103,7 +105,9 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The companion types on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. The cards take four rows, and the folder with its branch goes right over the prompt, in the row where Claude Code writes its notices. A notice that needs that place covers it, and it hides while a menu or a text of more than one row is open. In a narrower terminal the charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
+The companion types on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
+
+In both styles the folder with its branch goes right over the prompt, in the row where Claude Code writes its notices. A notice that needs that place covers it, and it hides while a menu or a text of more than one row is open.
 
 When `prefersReducedMotion` is on in the settings, sessions open without the greeting and the companion stays still.
 

@@ -5,7 +5,7 @@ import {
   busyBetween, MACHINE_COMMANDS, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings,
 } from './machine'
 import type { Ticks } from './machine'
-import { folderName, modelName, parseGit, savedEffort, shortPath } from './session'
+import { modelName, parseGit, savedEffort, shortPath } from './session'
 import { choicesFrom, DEFAULTS } from './styles'
 import type { Choices, Percents, View } from '../types'
 
@@ -23,8 +23,8 @@ const limitOf = (usage: Awaited<ReturnType<EngineInterface['session']['usage']>>
 
 /** Read the figures Claude Code already has about the session */
 async function readSession($: EngineInterface, home: string | undefined) {
-  const [usage, id, cwd, root, now] = await Promise.all([
-    $.session.usage(), $.session.model(), $.session.cwd(), $.session.root(), $.clock.now(),
+  const [usage, id, cwd, now] = await Promise.all([
+    $.session.usage(), $.session.model(), $.session.cwd(), $.clock.now(),
   ])
   const left = (kind: string) => {
     const resetsAt = limitOf(usage, kind)?.resetsAt
@@ -32,7 +32,6 @@ async function readSession($: EngineInterface, home: string | undefined) {
   }
   return {
     model: modelName(id),
-    folder: folderName(cwd, root),
     path: shortPath(cwd, home),
     seconds: wholeMinutes((now - usage.startedAt) / 1000),
     cost: usage.cost?.usd ?? 0,
@@ -150,7 +149,7 @@ export async function createReader($: EngineInterface, isStill = false) {
   let choices = await readChoices($).catch(() => DEFAULTS)
   const running = new Set<string>()
   let calls = 0
-  let last: { model: string; folder: string } | undefined
+  let last: { model: string; path: string } | undefined
   let effortInUse: string | undefined
   let settings: Settings = { isFast: false, isStill }
   let branch: View['branch']
@@ -192,7 +191,7 @@ export async function createReader($: EngineInterface, isStill = false) {
       calls += 1
       const session = await readSession($, home)
       if (last && session.model !== last.model) effortInUse = undefined
-      if (last && session.folder !== last.folder) branch = undefined
+      if (last && session.path !== last.path) branch = undefined
       last = session
       const percents = wholePercents({ ...session.percents, disk, ...machine })
       for (const key of ['cpu', 'ram'] as const) {

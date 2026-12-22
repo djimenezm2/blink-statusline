@@ -3,7 +3,7 @@ import type { Choices, StyleName } from '../types'
 /** Every style with the line that describes it in the list */
 export const STYLES: Record<StyleName, string> = {
   original: 'aligned columns with bars that move smoothly',
-  cards: 'blocks of color with a small companion and the folder over the prompt',
+  cards: 'blocks of color with a small companion',
 }
 
 export const DEFAULTS: Choices = { style: 'cards', hasCompanion: true }

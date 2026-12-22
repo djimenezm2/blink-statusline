@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementConstructor, EngineInterface, Register, TextProps } from 'claude-code'
 
-import { CARD_ROWS, fitCards, folderStrip, isFolderRowFree, withCompanion } from './cards'
+import { fitCards, withCompanion } from './cards'
 import { companion } from './companion'
 import type { Pose } from './companion'
+import { folderStrip, isFolderRowFree } from './folder'
 import { figureRow, hasDivider, ROWS, textRow, WIDTH } from './greeting'
 import { layout } from './layout'
 import { createCompanion, createFollower, createGreeter } from './motion'
@@ -43,15 +44,21 @@ function move($: EngineInterface, mover: ReturnType<typeof createCompanion>, to:
   mover.take(to, isStill ? undefined : every, next => void update($, companionOnScreen, () => next))
 }
 
+/** The columns and the rows that the status line can use */
+type Size = { columns: number; maxRows: number }
+
 /** The rows under the folder that belong to Claude Code, which are the prompt box with its two lines and the mode */
 const ROWS_OF_PROMPT = 4
 
 /** Tell whether the greeting is on screen, which needs more room than the figures */
 const hasGreeting = (frame: Frame, columns: number, maxRows: number) => frame !== null && maxRows >= ROWS && columns >= WIDTH
 
-/** Tell whether the figures are drawn as cards in a status line of the given size */
-const areInCards = (view: View, { columns, maxRows }: { columns: number; maxRows: number }) =>
-  view.style === 'cards' && fitCards(view, columns - 2 * MARGIN, maxRows) !== undefined
+/** Place the figures in the style of the person, or in the original one where the cards do not fit */
+function figuresIn(view: View, { columns, maxRows }: Size): { rows: Part[][]; hasCompanion: boolean } {
+  const width = columns - 2 * MARGIN
+  const cards = view.style === 'cards' ? fitCards(view, width, maxRows) : undefined
+  return cards ?? { rows: layout(view, width, maxRows), hasCompanion: false }
+}
 
 /** Draw the parts of a row */
 const draw = (row: Part[], Text: ElementConstructor<TextProps>) =>
@@ -70,8 +77,8 @@ export const register: Register = on => {
   let isBusy = false
   let sleepTimer: { cancel: () => void } | undefined
   let version = ''
-  /** The size of the status line the last time it was drawn, without a limit of columns until then */
-  let size = { columns: Infinity, maxRows: 0 }
+  /** The size of the status line the last time it was drawn, without rows until then */
+  let size: Size = { columns: Infinity, maxRows: 0 }
   let isCompanionDrawn = false
   /** What is written in the prompt box, and whether it leaves free the row of the folder */
   let draft = { text: '', cursor: 0 }
@@ -167,19 +174,19 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // In fullscreen the folder of the cards is drawn behind the window, in the row over the prompt where Claude Code
+  // In fullscreen the folder is drawn behind the window, in the row over the prompt where Claude Code
   // writes its notices at the right, and a notice that needs the place of the folder covers it
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     const view = await read($, figures)
     const frame = await read($, frameOnScreen)
     const isFree = await read($, hasFolderRow)
     // With the mouse off the terminal paints only the background of what goes behind the interface
-    if (!view || !isFree || isMouseOff || !areInCards(view, size)) return next(e)
+    if (!view || !isFree || isMouseOff || size.maxRows === 0) return next(e)
     const { Box, Text } = $.ui.resolve(e)
-    const rowsBelow = ROWS_OF_PROMPT + (hasGreeting(frame, size.columns, size.maxRows) ? ROWS : CARD_ROWS)
+    const rowsBelow = ROWS_OF_PROMPT + (hasGreeting(frame, size.columns, size.maxRows) ? ROWS : figuresIn(view, size).rows.length)
     return (
       <Box flexDirection="column">
-        <Box height={Math.max(0, e.props.rows - rowsBelow - 1)} />
+        <Box key="over" height={Math.max(0, e.props.rows - rowsBelow - 1)} />
         <Box>{draw(folderStrip(view, size.columns), Text)}</Box>
       </Box>
     )
@@ -189,7 +196,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const view = await read($, figures)
     const isBehind = e.viewport?.isFullscreen === true && !isStill && !isMouseOff
-    if (!view || !areInCards(view, size) || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+    if (!view || size.maxRows === 0 || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     // An empty row sets the folder apart from the conversation, wherever the folder is drawn
     if (isBehind) return <Box><Text> </Text></Box>
@@ -202,12 +209,11 @@ export const register: Register = on => {
     const frame = await read($, frameOnScreen)
     const view = await read($, figures)
 
-    // Nothing is drawn until the first figures are known
-    const width = columns - 2 * MARGIN
     const { pose, frame: step } = await read($, companionOnScreen)
     size = { columns, maxRows }
-    const fit = view?.style === 'cards' ? fitCards(view, width, maxRows) : undefined
-    isCompanionDrawn = fit?.hasCompanion === true && !hasGreeting(frame, columns, maxRows)
+    // Nothing is drawn until the first figures are known
+    const shown = view ? figuresIn(view, size) : { rows: [], hasCompanion: false }
+    isCompanionDrawn = shown.hasCompanion && !hasGreeting(frame, columns, maxRows)
 
     let rows: Part[][]
     if (frame !== null && hasGreeting(frame, columns, maxRows)) {
@@ -219,7 +225,7 @@ export const register: Register = on => {
         ...textRow(frame, row, version),
       ])
     } else {
-      rows = fit ? withCompanion(fit, companion(pose, step)) : view ? layout(view, width, maxRows) : []
+      rows = withCompanion(shown, companion(pose, step))
     }
     return <Box flexDirection="column">{rows.map(row => <Box>{draw(row, Text)}</Box>)}</Box>
   })

@@ -1,7 +1,7 @@
-import { bar, GREEN, percentText, stackedBar, uprightBar, YELLOW } from './bars'
-import { dim, plain, widthOf } from './parts'
+import { bar, percentText, stackedBar, YELLOW } from './bars'
+import { ACCENT, dim, plain, widthOf } from './parts'
 import type { Part } from './parts'
-import type { Branch, View } from '../types'
+import type { View } from '../types'
 
 /** The contents of one place of the status line */
 type Cell = Part[]
@@ -9,7 +9,6 @@ type Cell = Part[]
 /** Every cell of the status line, where a plan limit is absent when Claude Code does not send it */
 type Cells = ReturnType<typeof fixedCells> & ReturnType<typeof barCells>
 
-export const ACCENT = '#afafff'
 const SEPARATOR = dim(' │ ')
 const DOT = dim(' · ')
 
@@ -23,12 +22,6 @@ export function shortTime(seconds: number): string {
   const hours = Math.floor(minutes / 60)
   if (hours >= 24) return `${Math.floor(hours / 24)}d${hours % 24}h`
   return hours > 0 ? `${hours}h${minutes % 60}m` : `${minutes}m`
-}
-
-/** Write a count as 999, 1.2k or 27k so a large repository does not widen the cell */
-function shortCount(count: number): string {
-  if (count >= 10000) return `${Math.floor(count / 1000)}k`
-  return count >= 1000 ? `${(Math.floor(count / 100) / 10).toFixed(1)}k` : `${count}`
 }
 
 function modelCell({ model, effort, isFast }: View): Cell {
@@ -60,59 +53,24 @@ function limitCells({ percents, resets }: View, length: number): Cell[] {
   })
 }
 
-/** Write figures of the machine side by side with the given kind of bar, leaving out the ones not known yet */
-function machineCell({ percents }: View, keys: readonly ('ram' | 'swap' | 'cpu' | 'disk')[], draw: typeof uprightBar): Cell {
+/** Write figures of the machine side by side, leaving out the ones not known yet */
+function machineCell({ percents }: View, keys: readonly ('ram' | 'swap' | 'cpu' | 'disk')[]): Cell {
   const known = keys.flatMap(key => {
     const percent = percents[key]
-    return percent === undefined ? [] : [[dim(`${key} `), ...draw(percent), plain(' '), ...percentText(percent)]]
+    return percent === undefined ? [] : [[dim(`${key} `), ...stackedBar(percent), plain(' '), ...percentText(percent)]]
   })
   return known.flatMap((figure, i) => (i === 0 ? figure : [plain(' '), ...figure]))
 }
 
-/** Write how many files are staged, modified and untracked */
-export function branchCounts({ staged, modified, untracked }: Branch): Part[] {
-  return [
-    { text: ` +${shortCount(staged)}`, color: GREEN },
-    { text: ` ~${shortCount(modified)}`, color: YELLOW },
-    dim(` ?${shortCount(untracked)}`),
-  ]
-}
-
-function folderCell({ folder, branch }: View): Cell {
-  const cell: Cell = [plain('📁 '), { text: folder, isBold: true }]
-  if (!branch) return cell
-  return [
-    ...cell,
-    DOT,
-    plain('🌿 '),
-    { text: branch.name, color: ACCENT },
-    ...branchCounts(branch),
-  ]
-}
-
-/** Cut the start of a long folder and then the end of a long branch until the row that shows them fits, only as much as needed */
-export function withShortFolder(view: View, width: number, rowOf: (view: View) => Part[] = folderCell): View {
-  const extra = (one: View) => Math.max(0, widthOf(rowOf(one)) - width)
-  const folderRoom = Math.max(12, view.folder.length - extra(view))
-  const folder = view.folder.length > folderRoom ? `…${view.folder.slice(1 - folderRoom)}` : view.folder
-  const cut = { ...view, folder }
-  if (!view.branch) return cut
-
-  const { name } = view.branch
-  const nameRoom = Math.max(6, name.length - extra(cut))
-  return { ...cut, branch: { ...view.branch, name: name.length > nameRoom ? `${name.slice(0, nameRoom - 1)}…` : name } }
-}
-
 /** Build the cells that stay the same with any length of the bars */
-function fixedCells(view: View, draw: typeof uprightBar) {
+function fixedCells(view: View) {
   const { seconds, cost } = view
   return {
     model: modelCell(view),
     time: [plain(`⏱  ${seconds < 60 ? `${seconds}s` : shortTime(seconds)}`)],
     cost: [plain(`💰 $${cost.toFixed(2)}`)],
-    folder: folderCell(view),
-    memory: machineCell(view, ['ram', 'swap'], draw),
-    processor: machineCell(view, ['cpu', 'disk'], draw),
+    memory: machineCell(view, ['ram', 'swap']),
+    processor: machineCell(view, ['cpu', 'disk']),
   }
 }
 
@@ -140,48 +98,33 @@ function middle({ limits, time, cost }: Cells): [Cell[], Cell[]] {
   return first ? [[[...time, DOT, ...cost]], [first]] : [[time], [cost]]
 }
 
-/** Place everything in two rows, with the folder at the end of the first */
+/** Place everything in two rows with aligned columns */
 function wideForm(cells: Cells): Part[][] {
   const [top, bottom] = middle(cells)
-  const machine = [...cells.memory, plain(' '), ...cells.processor]
-  return grid([[cells.model, ...top, cells.folder], [cells.context, ...bottom, machine]])
+  return grid([[cells.model, ...top, cells.memory], [cells.context, ...bottom, cells.processor]])
 }
 
-/** Place the folder on a row above the same columns */
-function mediumForm(cells: Cells): Part[][] {
-  const [top, bottom] = middle(cells)
-  return [cells.folder, ...grid([[cells.model, ...top, cells.memory], [cells.context, ...bottom, cells.processor]])]
-}
-
-/** Place the folder above two columns */
+/** Place everything in two columns */
 function narrowForm(cells: Cells): Part[][] {
   const [[top, time], [bottom, cost]] = middle(cells)
   const first = [[cells.model, top!], [cells.context, bottom!]]
   const rest = time && cost ? [[time, cells.memory], [cost, cells.processor]] : [[cells.memory, cells.processor]]
-  return [cells.folder, ...grid([...first, ...rest])]
+  return grid([...first, ...rest])
 }
 
 /** Place one cell per row with the ones that matter most first */
-function singleForm({ model, context, limits, folder, time, cost }: Cells): Part[][] {
-  return [model, context, ...limits, folder, [...time, DOT, ...cost]]
+function singleForm({ model, context, limits, time, cost }: Cells): Part[][] {
+  return [model, context, ...limits, [...time, DOT, ...cost]]
 }
 
-/**
- * Place everything in the first form that fits the given columns and rows
- *
- * The two rows of the wide form always have the longest bars, and the other forms shorten them as much as needed
- */
+/** Place everything in the first form that fits the given columns and rows, with the bars shortened as much as needed */
 export function layout(view: View, width: number, maxRows: number): Part[][] {
-  const bars = BAR_LENGTHS.map(lengths => barCells(view, lengths))
-  const whole = fixedCells(view, uprightBar)
-  // These forms place the memory right above the processor
-  const short = fixedCells(withShortFolder(view, width), stackedBar)
-  const forms = [[wideForm, whole, bars.slice(0, 1)], [mediumForm, short, bars], [narrowForm, short, bars]] as const
-  for (const [form, fixed, choices] of forms) {
+  const fixed = fixedCells(view)
+  const choices = BAR_LENGTHS.map(lengths => ({ ...fixed, ...barCells(view, lengths) }))
+  for (const form of [wideForm, narrowForm])
     for (const cells of choices) {
-      const rows = form({ ...fixed, ...cells })
+      const rows = form(cells)
       if (rows.length <= maxRows && rows.every(row => widthOf(row) <= width)) return rows
     }
-  }
-  return singleForm({ ...short, ...bars.at(-1)! }).slice(0, maxRows)
+  return singleForm(choices.at(-1)!).slice(0, maxRows)
 }

@@ -36,11 +36,6 @@ export function bar(percent: number, length: number, free = FREE): Part[] {
   ]
 }
 
-/** Draw an upright bar one character wide, at the nearest eighth of its height */
-export function uprightBar(percent: number): Part[] {
-  return [{ text: HEIGHTS[stepsInUse(percent, 8)]!, color: levelOf(percent).color, backgroundColor: FREE }]
-}
-
 /** Draw an upright bar as tall as the lying ones, which leaves a gap to the bar on the row above */
 export function stackedBar(percent: number): Part[] {
   const height = stepsInUse(percent, 6)

@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { chart } from './bars'
-import { fitCards, folderStrip, isFolderRowFree, withCompanion } from './cards'
+import { fitCards, withCompanion } from './cards'
 import { companion, COMPANION_WIDTH, POSES } from './companion'
 import type { Pose } from './companion'
 import { createCompanion } from './motion'
@@ -11,7 +11,7 @@ import { askedOf, STYLES } from './styles'
 import type { View } from '../types'
 
 const VIEW: View = {
-  style: 'cards', hasCompanion: true, model: 'Opus 5.6', effort: 'high', isFast: false, isStill: false, folder: 'my-app', path: '~/dev/my-app', seconds: 7800, cost: 12.5,
+  style: 'cards', hasCompanion: true, model: 'Opus 5.6', effort: 'high', isFast: false, isStill: false, path: '~/dev/my-app', seconds: 7800, cost: 12.5,
   branch: { name: 'main', staged: 2, modified: 5, untracked: 1 },
   percents: { context: 31, fiveHour: 40, sevenDay: 88, ram: 53, swap: 19, cpu: 41, disk: 49 },
   resets: { fiveHour: 4200, sevenDay: 388800 },
@@ -94,21 +94,6 @@ test('a single plan limit has its bar over the time left', async () => {
   expect(rows[2]).toContain('resets in 4d12h')
   expect(rows.join('')).not.toContain('↻')
   expect(drawn({ ...VIEW, percents: { cpu: 5 } }).join('')).not.toContain('resets')
-})
-
-test('the folder is whole over the prompt, and is cut only when the terminal is narrower', async () => {
-  const long = { ...VIEW, path: '~/dev/my-app/worktrees/fix-login-screen/src/components/forms/address' }
-  expect(text(folderStrip(long, 150))).toBe(` ${long.path}  ·  main +2 ~5 ?1 `)
-  expect(widthOf(folderStrip(long, 60)) <= 60).toBe(true)
-  expect(text(folderStrip({ ...VIEW, branch: null }, 150))).toBe(' ~/dev/my-app  ·  not in a git repo ')
-  expect(text(folderStrip({ ...VIEW, branch: undefined }, 150))).toBe(' ~/dev/my-app ')
-})
-
-test('the folder leaves its row to the menus of the prompt and to a text of more than one row', async () => {
-  const isFree = (draft: string, columns = 100) => isFolderRowFree(draft, draft.length, columns)
-  for (const draft of ['', 'fix the login', 'write to ana@example.com', 'see @src/app.ts and fix it', 'a'.repeat(95)]) expect(isFree(draft)).toBe(true)
-  for (const draft of ['/sta', '@', 'see @src/ap', 'one\ntwo', 'a'.repeat(96)]) expect(isFree(draft)).toBe(false)
-  expect(isFolderRowFree('see @src and go', 8, 100)).toBe(false)
 })
 
 test('the free line of a lying bar goes toward the other bar, or to the edge of the card when it is alone', async () => {
