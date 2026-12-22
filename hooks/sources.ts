@@ -1,0 +1,176 @@
+import type { EngineInterface } from 'claude-code'
+
+import {
+  busyBetween, MACHINE_COMMANDS, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings,
+} from './machine'
+import type { Ticks } from './machine'
+import { folderName, modelName, parseGit, savedEffort } from './session'
+import type { Percents, View } from '../types'
+
+type Machine = Pick<Percents, 'ram' | 'swap' | 'cpu' | 'disk'>
+type Settings = Pick<View, 'effort' | 'isFast'>
+
+let ticks: Ticks | undefined
+
+/** Drop the seconds of a time that is shown in minutes, so the status line is drawn again only when it changes */
+const wholeMinutes = (seconds: number) => (seconds < 60 ? Math.floor(seconds) : Math.floor(seconds / 60) * 60)
+
+/** Read the figures Claude Code already has about the session */
+async function readSession($: EngineInterface) {
+  const [usage, id, cwd, root, now] = await Promise.all([
+    $.session.usage(), $.session.model(), $.session.cwd(), $.session.root(), $.clock.now(),
+  ])
+  const limit = (kind: string) => usage.rateLimits.find(one => one.kind === kind)
+  const left = (kind: string) => {
+    const resetsAt = limit(kind)?.resetsAt
+    return resetsAt ? wholeMinutes((Date.parse(resetsAt) - now) / 1000) : undefined
+  }
+  return {
+    model: modelName(id),
+    folder: folderName(cwd, root),
+    seconds: wholeMinutes((now - usage.startedAt) / 1000),
+    cost: usage.cost?.usd ?? 0,
+    percents: {
+      context: usage.context.percent,
+      fiveHour: limit('five_hour')?.percentUsed,
+      sevenDay: limit('seven_day')?.percentUsed,
+    },
+    resets: { fiveHour: left('five_hour'), sevenDay: left('seven_day') },
+  }
+}
+
+/** Read the effort and the fast mode the settings name, before the first message tells the one in use */
+async function readSettings($: EngineInterface): Promise<Settings> {
+  const [settings, id, fixed] = await Promise.all([
+    $.settings.read(), $.session.model(), $.env.get('CLAUDE_CODE_EFFORT_LEVEL'),
+  ])
+  return { effort: fixed ?? savedEffort(settings, id), isFast: settings.fastMode === true }
+}
+
+/** Read the branch and the changed files of the folder, or undefined outside a repository */
+async function readBranch($: EngineInterface): Promise<View['branch']> {
+  const argv = ['git', '--no-optional-locks', 'status', '--porcelain=v1', '--branch', '--untracked-files=all']
+  const { stdout } = await $.process.run(argv, { cwd: await $.session.cwd(), timeoutMs: 5000 })
+  return parseGit(stdout)
+}
+
+/** Turn a reading of /proc into figures, with the processor busy since the reading before */
+function fromProc(text: string): Machine {
+  const before = ticks
+  ticks = parseTicks(text)
+  return { ...parseMemory(text), ...(before ? { cpu: busyBetween(before, ticks) } : {}) }
+}
+
+/** Read the memory, the swap and the processor on Linux */
+async function readMachine($: EngineInterface): Promise<Machine> {
+  return fromProc((await Promise.all([$.fs.read('/proc/meminfo'), $.fs.read('/proc/stat')])).join('\n'))
+}
+
+/** Keep one command open on Windows or macOS and hand over each reading it prints, until the command ends */
+async function followMachine(
+  $: EngineInterface, platform: 'windows' | 'macos', show: (machine: Machine) => void,
+): Promise<void> {
+  let printed = ''
+  for await (const { stream, text } of $.process.spawn({ argv: MACHINE_COMMANDS[platform] })) {
+    if (stream !== 'stdout') continue
+    const { readings, rest } = takeReadings(printed + text)
+    printed = rest
+    const last = readings.at(-1)
+    if (last !== undefined) show(platform === 'windows' ? { ...fromProc(last), disk: parseDisk(last) } : parseMacos(last))
+  }
+}
+
+/** Read how full the system disk is on Linux and macOS */
+async function readDisk($: EngineInterface, platform: string | undefined): Promise<number | undefined> {
+  const path = platform === 'macos' ? '/System/Volumes/Data' : '/'
+  return parseDisk((await $.process.run(['df', '-P', path], { timeoutMs: 5000 })).stdout)
+}
+
+/**
+ * Save the plan limits for other tools in one file per session of the given folder
+ *
+ *     {"five_hour_pct":"55","seven_day_pct":"80","seven_day_resets_at":"1798358400","model":"claude-opus-5-6",
+ *      "session":"a92361c3","written_at":1797960772}
+ */
+async function saveUsage($: EngineInterface, folder: string): Promise<void> {
+  const [usage, session, model, now] = await Promise.all([
+    $.session.usage(), $.session.id(), $.session.model(), $.clock.now(),
+  ])
+  const limit = (kind: string) => usage.rateLimits.find(one => one.kind === kind)
+  const whole = (value: number | undefined) => (value === undefined ? '' : String(Math.round(value)))
+  const resetsAt = limit('seven_day')?.resetsAt
+  const text = JSON.stringify({
+    five_hour_pct: whole(limit('five_hour')?.percentUsed),
+    seven_day_pct: whole(limit('seven_day')?.percentUsed),
+    seven_day_resets_at: resetsAt ? whole(Date.parse(resetsAt) / 1000) : '',
+    model,
+    session,
+    written_at: Math.floor(now / 1000),
+  })
+  // The file appears whole because it is written under another name first
+  await $.fs.write(`${folder}/${session}.json.tmp`, `${text}\n`)
+  await $.fs.rename(`${folder}/${session}.json.tmp`, `${folder}/${session}.json`)
+}
+
+/** Drop the percentages not known yet and round the rest to the whole ones on screen, so only visible changes are drawn */
+function wholePercents(percents: { [key in keyof Percents]: number | undefined }): Percents {
+  const known = Object.entries(percents).filter(([, percent]) => percent !== undefined)
+  return Object.fromEntries(known.map(([key, percent]) => [key, Math.round(percent!)]))
+}
+
+/**
+ * Make the reader of everything the status line shows
+ *
+ * Its read function answers at once with what is known, while the slow figures are read apart, each every so many calls
+ * and never twice at the same time
+ */
+export async function createReader($: EngineInterface) {
+  const [{ platform }, usageFolder] = await Promise.all([$.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR')])
+  const running = new Set<string>()
+  let calls = 0
+  let effortInUse: string | undefined
+  let settings: Settings = { isFast: false }
+  let branch: View['branch']
+  let machine: Machine = {}
+  let disk: number | undefined
+
+  const apart = (name: string, everyCalls: number, start: () => Promise<unknown>) => {
+    if (calls % everyCalls !== 0 || running.has(name)) return
+    running.add(name)
+    void start().catch(() => {}).finally(() => running.delete(name))
+  }
+  const startSlowReadings = () => {
+    if (platform === 'windows' || platform === 'macos') {
+      // The command stays open, so this only starts it again when it ended
+      apart('machine', 5, () => followMachine($, platform, read => (machine = read)))
+    } else {
+      apart('machine', 1, async () => (machine = await readMachine($)))
+    }
+    if (platform !== 'windows') apart('disk', 30, async () => (disk = await readDisk($, platform)))
+    apart('branch', 5, async () => (branch = await readBranch($)))
+    apart('settings', 5, async () => {
+      const read = await readSettings($)
+      // A level chosen after the last message counts from now on
+      if (read.effort !== settings.effort) effortInUse = undefined
+      settings = read
+    })
+    if (usageFolder) apart('usage', 10, () => saveUsage($, usageFolder))
+  }
+
+  return {
+    /** Keep the effort the last message was sent with */
+    noteEffort: (effort: string) => (effortInUse = effort),
+    async read(): Promise<View> {
+      startSlowReadings()
+      calls += 1
+      const session = await readSession($)
+      return {
+        ...session,
+        ...settings,
+        effort: effortInUse ?? settings.effort,
+        branch,
+        percents: wholePercents({ ...session.percents, disk, ...machine }),
+      }
+    },
+  }
+}

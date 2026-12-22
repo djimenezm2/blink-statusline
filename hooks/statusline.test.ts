@@ -1,0 +1,141 @@
+import { expect, test } from 'claude-code/testing'
+
+import { bar, stackedBar, uprightBar } from './bars'
+import { layout } from './layout'
+import { busyBetween, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings } from './machine'
+import { slide } from './motion'
+import { joined, widthOf } from './parts'
+import type { Part } from './parts'
+import { folderName, modelName, parseGit, savedEffort } from './session'
+import type { Percents, View } from '../types'
+
+const PERCENTS = { context: 42, fiveHour: 61, sevenDay: 80, ram: 23, swap: 0, cpu: 45, disk: 49 }
+const VIEW: View = {
+  model: 'Opus 5.6', effort: 'high', isFast: false, folder: 'app', seconds: 7800, cost: 12.5,
+  percents: PERCENTS, resets: { fiveHour: 7230, sevenDay: 400000 },
+}
+const BRANCH = { name: 'feature/a-rather-long-branch-name', staged: 1200, modified: 3, untracked: 27000 }
+const text = (row: Part[]) => row.map(part => part.text).join('')
+
+test('no row is wider than the terminal and no form has too many rows', async () => {
+  const { fiveHour, sevenDay, ...none } = PERCENTS
+  const limits: Percents[] = [PERCENTS, { ...none, sevenDay }, none]
+  for (let width = 40; width <= 220; width += 12)
+    for (const maxRows of [2, 3, 5])
+      for (const percents of limits)
+        for (const folder of ['app', 'a-project-with-a-rather-long-name-to-cut-somewhere/deep'])
+          for (const branch of [undefined, BRANCH]) {
+            const rows = layout({ ...VIEW, percents, folder, branch }, width, maxRows)
+            expect(rows.length <= maxRows).toBe(true)
+            if (width >= 64 || !branch) expect(Math.max(...rows.map(widthOf)) <= width).toBe(true)
+          }
+})
+
+test('a wide terminal gets two rows with aligned separators', async () => {
+  const rows = layout(VIEW, 200, 5).map(text)
+  const places = rows.map(row => row.split('│').slice(0, -1).map(cell => widthOf([{ text: cell }])))
+  expect(rows.length).toBe(2)
+  expect(places[0]).toEqual(places[1])
+  expect(rows[0]).toMatch(/2h10m .*📁 app$/)
+  expect(rows[1]).toContain('$12.50')
+})
+
+test('figures Claude Code does not have yet are left out', async () => {
+  const rows = layout({ ...VIEW, percents: { ram: 23 } }, 200, 5).map(text)
+  expect(rows.join('')).toContain('ctx —')
+  expect(rows.join('')).not.toContain('5h')
+  expect(rows.join('')).not.toContain('cpu')
+})
+
+test('every bar has a tip on the cell being filled, except when empty or full', async () => {
+  for (const length of [6, 8, 12, 16]) {
+    for (let percent = 0; percent <= 100; percent += 1) {
+      const [used, tip, free] = bar(percent, length).map(part => part.text.length)
+      expect(used! + tip! + free!).toBe(length)
+      expect(tip).toBe(percent === 0 || percent === 100 ? 0 : 1)
+      const filled = (percent / 100) * length
+      expect(used! <= filled && filled <= used! + tip! + 1e-9).toBe(true)
+    }
+  }
+})
+
+test('an upright bar rises in eighths', async () => {
+  expect([0, 12, 50, 88, 100].map(percent => text(uprightBar(percent))).join('')).toBe(' ▁▄▇█')
+})
+
+test('bars on neighboring rows never touch', async () => {
+  for (let percent = 0; percent <= 100; percent += 1) {
+    const [part] = stackedBar(percent)
+    expect('▁▂▃▄▅▆'.includes(part!.text)).toBe(true)
+    expect(part!.backgroundColor).toBe(undefined)
+  }
+  for (const width of [152, 101, 80, 54]) {
+    const rows = layout(VIEW, width, 5).map(row => row.flatMap(part => [...part.text].map(() => part.backgroundColor)))
+    rows.slice(1).forEach((row, i) => row.forEach((color, x) => expect(Boolean(color && rows[i]![x])).toBe(false)))
+  }
+})
+
+test('the machine is read on Linux and in Git Bash', async () => {
+  expect(parseMemory('MemTotal: 1000 kB\nMemFree: 100 kB\nMemAvailable: 750 kB\nSwapTotal: 200 kB\nSwapFree: 150 kB\n')).toEqual({ ram: 25, swap: 25 })
+  expect(parseMemory('MemTotal:  1000 kB\r\nMemFree:  400 kB\r\nSwapTotal: 0 kB\r\n')).toEqual({ ram: 60, swap: 0 })
+  expect(busyBetween(parseTicks('cpu  10 0 10 80 0 0 0 0 0 0\ncpu0 1'), parseTicks('cpu  40 0 30 130 0 0 0 0 0 0'))).toBe(50)
+  expect(parseDisk('Filesystem 1024-blocks Used Available Capacity Mounted on\nC:/Program Files/Git 100 37 63 37% /\n')).toBe(37)
+})
+
+test('the machine is read on macOS', async () => {
+  const output = `Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages wired down:                        100000.
+Pages purgeable:                          20000.
+Anonymous pages:                         320000.
+Pages occupied by compressor:            124288.
+hw.memsize: 17179869184
+hw.ncpu: 8
+vm.swapusage: total = 2048.00M  used = 512.00M  free = 1536.00M  (encrypted)
+ 100.0
+  50.5
+   9.5
+`
+  const read = parseMacos(output)
+  expect([read.ram, read.swap, read.cpu].map(Math.round)).toEqual([50, 25, 20])
+})
+
+test('the branch, the model and the folder are written for a person', async () => {
+  expect(parseGit('## main...origin/main [ahead 1]\nM  a\n M b\n?? c\n')).toEqual({ name: 'main', staged: 1, modified: 1, untracked: 1 })
+  expect(parseGit('## No commits yet on main\n')?.name).toBe('main')
+  expect(parseGit('')).toBe(undefined)
+  expect(['claude-opus-5-6', 'claude-haiku-5-5-20260801', 'claude-opus-5-6[1m]', 'other'].map(modelName)).toEqual(['Opus 5.6', 'Haiku 5.5', 'Opus 5.6', 'other'])
+  expect(folderName('C:\\work\\app\\src', 'C:\\work\\app')).toBe('app/src')
+  expect(folderName('/', '/')).toBe('/')
+})
+
+test('bars fill from empty and reach their value step by step', async () => {
+  let shown: Percents = {}
+  const steps: number[] = []
+  while (shown.sevenDay !== 80 && steps.length < 40) {
+    shown = slide(shown, PERCENTS)
+    steps.push(shown.sevenDay!)
+  }
+  expect(steps).toEqual([...steps].sort((a, b) => a - b))
+  expect(steps.length > 5).toBe(true)
+  expect(shown).toEqual(PERCENTS)
+})
+
+test('the effort is known from the settings before the first message', async () => {
+  const settings = { effortLevel: 'low', modelSettings: { 'claude-opus-5-6': { effortLevel: 'high' } } }
+  expect(savedEffort(settings, 'claude-opus-5-6[1m]')).toBe('high')
+  expect(savedEffort(settings, 'claude-sonnet-5-6')).toBe(undefined)
+  expect(savedEffort({}, 'claude-opus-5-6')).toBe(undefined)
+})
+
+test('the open command is read by whole readings, however its text is cut', async () => {
+  const { readings, rest } = takeReadings('one\r\n==\r\ntwo\n==\nthr')
+  expect(readings).toEqual(['one', 'two'])
+  expect(takeReadings(`${rest}ee\n==\n`)).toEqual({ readings: ['three'], rest: '' })
+})
+
+test('a row keeps its text when its pieces are joined', async () => {
+  for (const row of layout({ ...VIEW, branch: BRANCH }, 156, 5)) {
+    expect(text(joined(row))).toBe(text(row))
+    expect(joined(row).length < row.length).toBe(true)
+  }
+})

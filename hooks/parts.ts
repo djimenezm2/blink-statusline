@@ -1,0 +1,30 @@
+/** A piece of a row drawn in one style */
+export type Part = { text: string; color?: string; backgroundColor?: string; isBold?: boolean; isDim?: boolean }
+
+const WIDE = /\p{Emoji_Presentation}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/u
+
+export const plain = (text: string): Part => ({ text })
+export const dim = (text: string): Part => ({ text, isDim: true })
+
+/** Count the terminal columns some parts take, two for each wide character */
+export function widthOf(parts: Part[]): number {
+  const text = parts.map(part => part.text).join('')
+  if (!WIDE.test(text)) return text.length
+  return [...text].reduce((columns, letter) => columns + (WIDE.test(letter) ? 2 : 1), 0)
+}
+
+/** Join neighbors drawn the same way, so a row is drawn with few elements */
+export function joined(row: Part[]): Part[] {
+  const parts: Part[] = []
+  for (const part of row) {
+    const last = parts.at(-1)
+    const isSame =
+      last?.color === part.color &&
+      last?.backgroundColor === part.backgroundColor &&
+      last?.isBold === part.isBold &&
+      last?.isDim === part.isDim
+    if (last && isSame) last.text += part.text
+    else if (part.text !== '') parts.push({ ...part })
+  }
+  return parts
+}
