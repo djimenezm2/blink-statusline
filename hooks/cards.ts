@@ -1,4 +1,4 @@
-import { bar, percentText } from './bars'
+import { bar, chart, percentText, uprightBar } from './bars'
 import { ACCENT, branchCounts, layout, limitTextWidth, shortTime, withShortFolder } from './layout'
 import { plain, widthOf } from './parts'
 import type { Part } from './parts'
@@ -7,13 +7,13 @@ import type { View } from '../types'
 /** A block of color with two rows of figures */
 type Card = [Part[], Part[]]
 
-/** The length of the bars of each card, from everything to only the numbers */
-type Size = { context: number; limit: number; machine: number }
+/** How much each card draws, from everything to only the numbers */
+type Size = { context: number; limit: number; hasCharts: boolean }
 
 const SIZES: Size[] = [
-  { context: 10, limit: 12, machine: 8 },
-  { context: 8, limit: 8, machine: 0 },
-  { context: 0, limit: 0, machine: 0 },
+  { context: 10, limit: 12, hasCharts: true },
+  { context: 8, limit: 8, hasCharts: false },
+  { context: 0, limit: 0, hasCharts: false },
 ]
 
 const LIGHT_CARD = '#303030'
@@ -72,13 +72,15 @@ function limitRows(view: View, size: Size): Card | undefined {
 }
 
 /** Write two figures of the machine in each row, or undefined while none is known */
-function machineRows({ percents }: View, { machine }: Size): Card | undefined {
-  const rows = ([['cpu', 'swap'], ['ram', 'disk']] as const).map(keys => {
-    const known = keys.flatMap(key => {
-      const percent = percents[key]
-      return percent === undefined ? [] : [[label(`${key.padEnd(key === keys[0] ? 3 : 4)} `), ...cardBar(percent, machine), ...percentText(percent)]]
-    })
-    return known.flatMap((figure, i) => (i === 0 ? figure : [plain(' '), ...figure]))
+function machineRows({ percents, history }: View, { hasCharts }: Size): Card | undefined {
+  const rows = ([['cpu', 'swap'], ['ram', 'disk']] as const).map(([moving, still]) => {
+    const [first, second] = [percents[moving], percents[still]]
+    const line = hasCharts ? withSpace(chart(history?.[moving] ?? [])) : []
+    const upright = hasCharts && second !== undefined ? withSpace(uprightBar(second)) : []
+    return [
+      ...(first === undefined ? [] : [label(`${moving} `), ...line, ...percentText(first)]),
+      ...(second === undefined ? [] : [label(` ${still.padEnd(4)} `), ...upright, ...percentText(second)]),
+    ]
   }) as Card
   return rows.some(row => row.length > 0) ? rows : undefined
 }

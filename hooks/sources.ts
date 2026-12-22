@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { CHART_LENGTH } from './bars'
 import {
   busyBetween, MACHINE_COMMANDS, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings,
 } from './machine'
@@ -129,6 +130,7 @@ function wholePercents(percents: { [key in keyof Percents]: number | undefined }
  */
 export async function createReader($: EngineInterface) {
   const [{ platform }, usageFolder] = await Promise.all([$.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR')])
+  const history: NonNullable<View['history']> = { cpu: [], ram: [] }
   let choices = await $.store.get('choices').then(choicesFrom, () => DEFAULTS)
   const running = new Set<string>()
   let calls = 0
@@ -181,10 +183,15 @@ export async function createReader($: EngineInterface) {
       if (last && session.folder !== last.folder) branch = undefined
       last = session
       const percents = wholePercents({ ...session.percents, disk, ...machine })
+      for (const key of ['cpu', 'ram'] as const) {
+        const percent = percents[key]
+        if (percent !== undefined) history[key] = [...history[key], percent].slice(-CHART_LENGTH)
+      }
       return {
         ...session,
         ...settings,
         ...choices,
+        history: { ...history },
         effort: effortInUse ?? settings.effort,
         branch,
         percents,

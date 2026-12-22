@@ -14,6 +14,7 @@ const VIEW: View = {
   branch: { name: 'main', staged: 2, modified: 5, untracked: 1 },
   percents: { context: 31, fiveHour: 40, sevenDay: 88, ram: 53, swap: 19, cpu: 41, disk: 49 },
   resets: { fiveHour: 4200, sevenDay: 388800 },
+  history: { cpu: [22, 52, 92, 41], ram: [40, 47, 58, 53] },
 }
 const LONG = { ...VIEW, folder: 'my-app/worktrees/fix-login-screen/src/components/forms/address' }
 const PET = companion('rests', 0)
@@ -57,11 +58,9 @@ test('the cards take the place of a companion that is off', async () => {
   }
 })
 
-test('the machine shows its use with bars as the other cards do, so nothing touches the row above', async () => {
-  const rows = cards(VIEW, 200, 5, PET)
-  const [top, bottom] = rows.map(row => text(row).slice(text(row).indexOf(row === rows[0] ? 'cpu' : 'ram')))
-  expect(top!.trimEnd()).toBe('cpu ▆▆▆▆▆▆▆▆ 41%  swap ▆▆▆▆▆▆▆▆ 19%')
-  expect(bottom!.trimEnd()).toBe('ram ▆▆▆▆▆▆▆▆ 53%  disk ▆▆▆▆▆▆▆▆ 49%')
+test('the charts keep their width while the first readings arrive', async () => {
+  const widths = [[], [41], Array(12).fill(41)].map(cpu => widthOf(cards({ ...VIEW, history: { cpu, ram: [53] } }, 200, 5, PET)[0]!))
+  expect(new Set(widths).size).toBe(1)
 })
 
 test('one space is left before the reset, also when a limit reaches 100%', async () => {

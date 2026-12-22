@@ -30,6 +30,8 @@ export type View = Choices & {
   percents: Percents
   /** The seconds left until each plan limit starts over */
   resets: { fiveHour?: number; sevenDay?: number }
+  /** The last readings of the figures that change the most, the newest at the end */
+  history?: { cpu: number[]; ram: number[] }
 }
 
 declare module 'claude-code' {
