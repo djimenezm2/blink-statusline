@@ -28,6 +28,13 @@ export function folderName(current: string, project: string): string {
   return name.replace(/\p{Cc}/gu, '')
 }
 
+/** Write a whole folder with ~ in the place of the home of the person, without codes that change the terminal */
+export function shortPath(current: string, home: string | undefined): string {
+  const [cwd, start] = [current, home ?? ''].map(path => path.replaceAll('\\', '/').replace(/(.)\/$/, '$1'))
+  const isInside = start !== '' && (cwd === start || cwd!.startsWith(`${start}/`))
+  return (isInside ? `~${cwd!.slice(start!.length)}` : cwd!).replace(/\p{Cc}/gu, '')
+}
+
 /** Find the effort saved for a model in the settings, without the general one, which recent models ignore */
 export function savedEffort(settings: Record<string, unknown>, id: string): string | undefined {
   const models = settings.modelSettings as Record<string, { effortLevel?: string }> | undefined

@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="assets/blink.svg" width="168" alt="Blink, a small round creature with a light on its head">
+</p>
+
 # Status Line for Claude Code
 
-A status line that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and a small creature that says hello when a session opens.
+A status line that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles, and Blink stays as a companion in one of them.
 
 ```
 🤖 Opus 5.6 high           │ ⏳ 5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64%  ↻ 2h43m │ ⏱  2h10m  │ 📁 my-app · 🌿 main +2 ~5 ?1
@@ -38,7 +42,8 @@ Steps for Claude:
 1. Run `claude plugin install statusline --marketplace djimenezm2/claude-code-statusline`.
 2. If the person asked for automatic updates, add `"autoUpdate": true` to the marketplace in `~/.claude/settings.json` as shown below, keeping everything else in the file.
 3. If the settings already have a `statusLine` command, tell the person that this plugin is drawn in its place, and ask before removing it.
-4. Tell the person to run `/reload-plugins` in the sessions that are already open.
+4. Ask the person if they want you to watch their plan limits. If they do, follow [Let Claude watch your plan limits](#let-claude-watch-your-plan-limits).
+5. Tell the person to run `/reload-plugins` in the sessions that are already open.
 
 ## Automatic updates
 
@@ -73,15 +78,49 @@ claude plugin update statusline@claude-code-statusline
 | 📁, 🌿 | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
 | ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
 
-Colors are green under 70%, yellow from 70% and red from 90%. Everything goes in two rows when it fits, and otherwise the folder takes a first row of its own. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
+Colors are green under 70%, yellow from 70% and red from 90%. In the bars that lie down, a darker cell at the end is half a cell. Everything goes in two rows when it fits, and otherwise the folder takes a first row of its own. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
-`/hello` plays the greeting again with another creature, and `/hello 1` to `/hello 4` choose one. The greeting is not played when `prefersReducedMotion` is on in the settings.
+The time left until a limit starts over is written as `<1m` in its last minute.
+
+## Styles and commands
+
+| Command | What it does |
+| --- | --- |
+| `/statusline style` | Lists the styles and marks the one in use |
+| `/statusline style original` | The rows shown above, which is the style everyone starts with |
+| `/statusline style cards` | Blocks of color, with the last fifteen seconds of the processor and the memory, and Blink as a companion |
+| `/statusline companion off` | Hides the companion of the cards, and `on` brings it back |
+| `/statusline hello` | Plays the greeting again |
+
+A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
+
+The companion types on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. The cards take four rows, and the folder with its branch goes right over the prompt, in the row where Claude Code writes its notices. A notice that needs that place covers it, and it hides while a menu or a text of more than one row is open. In a narrower terminal the charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
+
+When `prefersReducedMotion` is on in the settings, sessions open without the greeting and the companion stays still.
+
+## Let Claude watch your plan limits
+
+The status line can save your plan limits in files, so Claude reads them instead of asking you to run `/usage`. Ask Claude to set it up with this section.
+
+Steps for Claude:
+
+1. Create the folder `~/.local/state/claude-usage` and set `CLAUDE_STATUSLINE_USAGE_DIR` to its absolute path under `env` in `~/.claude/settings.json`, keeping everything else in the file.
+2. Save the rules below as a memory for all projects, and tell the person where you saved them.
+
+Rules to save:
+
+- The status line writes `<session>.json` in that folder every 10 seconds, one file per open session, with `five_hour_pct`, `five_hour_resets_at`, `seven_day_pct`, `seven_day_resets_at`, `model`, `session` and `written_at`. The times are in seconds since 1970, and a limit the account does not have is empty.
+- Read those files to know how much of the plan is used, and never ask the person to run `/usage`.
+- Use only files written in the last 10 minutes whose reset is still ahead, and take the highest percentage among them. A session that is not in use keeps writing an old figure.
+- The figures belong to the account, so other sessions move them too. When one goes down, look at which session and model wrote it before explaining it.
+- Read them before and after launching agents or long work, and tell the person the change.
+- When the person allows work up to a percentage, it is the figure the limit reaches and not that many points more. At that figure start nothing new and let what is running finish.
 
 ## Privacy
 
 Everything is read on your computer and nothing is sent anywhere.
 
-Set the environment variable `CLAUDE_STATUSLINE_USAGE_DIR` to an existing folder if you want other tools to read your plan limits. The status line then writes one small JSON file per session there every 10 seconds.
+The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` names an existing folder, as described above.
 
 ## Uninstall
 

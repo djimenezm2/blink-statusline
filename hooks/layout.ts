@@ -1,7 +1,7 @@
 import { bar, GREEN, percentText, stackedBar, uprightBar, YELLOW } from './bars'
 import { dim, plain, widthOf } from './parts'
 import type { Part } from './parts'
-import type { View } from '../types'
+import type { Branch, View } from '../types'
 
 /** The contents of one place of the status line */
 type Cell = Part[]
@@ -9,16 +9,17 @@ type Cell = Part[]
 /** Every cell of the status line, where a plan limit is absent when Claude Code does not send it */
 type Cells = ReturnType<typeof fixedCells> & ReturnType<typeof barCells>
 
-const ACCENT = '#afafff'
+export const ACCENT = '#afafff'
 const SEPARATOR = dim(' │ ')
 const DOT = dim(' · ')
 
 /** The lengths of the context bar and of the plan bars, from the longest to none */
 const BAR_LENGTHS = [[16, 12], [12, 8], [8, 6], [0, 0]] as const
 
-/** Write a time as 3d4h, 2h10m or 45m */
+/** Write a time as 3d4h, 2h10m, 45m or <1m */
 export function shortTime(seconds: number): string {
   const minutes = Math.floor(Math.max(0, seconds) / 60)
+  if (minutes === 0) return '<1m'
   const hours = Math.floor(minutes / 60)
   if (hours >= 24) return `${Math.floor(hours / 24)}d${hours % 24}h`
   return hours > 0 ? `${hours}h${minutes % 60}m` : `${minutes}m`
@@ -40,18 +41,22 @@ function modelCell({ model, effort, isFast }: View): Cell {
 }
 
 /** Write a percentage with its bar, or a dash while it is not known */
-function barCell(icon: string, label: string, percent: number | undefined, length: number): Cell {
+function barCell(icon: string, label: string, percent: number | undefined, length: number, textWidth?: number): Cell {
   if (percent === undefined) return [plain(`${icon} `), dim(`${label} —`)]
   const drawn = length > 0 ? [...bar(percent, length), plain(' ')] : []
-  return [plain(`${icon} `), dim(`${label} `), ...drawn, ...percentText(percent)]
+  return [plain(`${icon} `), dim(`${label} `), ...drawn, ...percentText(percent, textWidth)]
 }
+
+/** Give the width of the longest percentage of the plan limits, so both are aligned without a wide space after them */
+export const limitTextWidth = ({ fiveHour, sevenDay }: View['percents']) =>
+  Math.max(...[fiveHour, sevenDay].map(percent => (percent === undefined ? 0 : `${Math.round(percent)}%`.length)))
 
 function limitCells({ percents, resets }: View, length: number): Cell[] {
   const limits = [['⏳', '5h', 'fiveHour'], ['📅', '7d', 'sevenDay']] as const
   return limits.filter(([, , key]) => percents[key] !== undefined).map(([icon, label, key]) => {
     const left = resets[key]
     const reset = left === undefined ? [] : [dim(` ↻ ${shortTime(left).padEnd(5)}`)]
-    return [...barCell(icon, label, percents[key], length), ...reset]
+    return [...barCell(icon, label, percents[key], length, limitTextWidth(percents)), ...reset]
   })
 }
 
@@ -64,6 +69,15 @@ function machineCell({ percents }: View, keys: readonly ('ram' | 'swap' | 'cpu' 
   return known.flatMap((figure, i) => (i === 0 ? figure : [plain(' '), ...figure]))
 }
 
+/** Write how many files are staged, modified and untracked */
+export function branchCounts({ staged, modified, untracked }: Branch): Part[] {
+  return [
+    { text: ` +${shortCount(staged)}`, color: GREEN },
+    { text: ` ~${shortCount(modified)}`, color: YELLOW },
+    dim(` ?${shortCount(untracked)}`),
+  ]
+}
+
 function folderCell({ folder, branch }: View): Cell {
   const cell: Cell = [plain('📁 '), { text: folder, isBold: true }]
   if (!branch) return cell
@@ -72,15 +86,13 @@ function folderCell({ folder, branch }: View): Cell {
     DOT,
     plain('🌿 '),
     { text: branch.name, color: ACCENT },
-    { text: ` +${shortCount(branch.staged)}`, color: GREEN },
-    { text: ` ~${shortCount(branch.modified)}`, color: YELLOW },
-    dim(` ?${shortCount(branch.untracked)}`),
+    ...branchCounts(branch),
   ]
 }
 
-/** Cut the start of a long folder and then the end of a long branch until their cell fits, only as much as needed */
-function withShortFolder(view: View, width: number): View {
-  const extra = (one: View) => Math.max(0, widthOf(folderCell(one)) - width)
+/** Cut the start of a long folder and then the end of a long branch until the row that shows them fits, only as much as needed */
+export function withShortFolder(view: View, width: number, rowOf: (view: View) => Part[] = folderCell): View {
+  const extra = (one: View) => Math.max(0, widthOf(rowOf(one)) - width)
   const folderRoom = Math.max(12, view.folder.length - extra(view))
   const folder = view.folder.length > folderRoom ? `…${view.folder.slice(1 - folderRoom)}` : view.folder
   const cut = { ...view, folder }

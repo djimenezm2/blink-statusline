@@ -1,5 +1,7 @@
+import { POSES } from './companion'
+import type { Pose } from './companion'
 import { FRAMES, FRAME_MS } from './greeting'
-import type { Frame, Percents, View } from '../types'
+import type { Companion, Frame, Percents, View } from '../types'
 
 /** Call a function again and again after the given milliseconds */
 export type Every = (ms: number, tick: () => void) => { cancel: () => void }
@@ -18,6 +20,13 @@ export function slide(shown: Percents, target: Percents): Percents {
   return Object.fromEntries(moved)
 }
 
+/** Give the same percentages at zero */
+const emptied = (percents: Percents): Percents => Object.fromEntries(Object.keys(percents).map(key => [key, 0]))
+
+/** Keep only the percentages with the given names */
+const only = (keys: (keyof Percents)[], percents: Percents): Percents =>
+  Object.fromEntries(Object.entries(percents).filter(([key]) => keys.includes(key as keyof Percents)))
+
 /** Make the player of the greeting, which shows every frame in order and then calls the given function */
 export function createGreeter(whenOver: () => void) {
   let timer: { cancel: () => void } | undefined
@@ -35,6 +44,33 @@ export function createGreeter(whenOver: () => void) {
         whenOver()
         show(null)
       })
+    },
+  }
+}
+
+/** Make the mover of the companion, which runs a timer only while it can move and its pose has more than one frame */
+export function createCompanion() {
+  let timer: { cancel: () => void } | undefined
+  let current: Pose | undefined
+  let couldMove = false
+  return {
+    /** Show a pose, moving with the given clock or still on its first frame without one */
+    take(pose: Pose, every: Every | undefined, show: (companion: Companion) => void) {
+      const canMove = every !== undefined
+      if (pose === current && canMove === couldMove) return
+      current = pose
+      couldMove = canMove
+      timer?.cancel()
+      timer = undefined
+      let frame = 0
+      show({ pose, frame })
+      const { frames, ms } = POSES[pose]
+      if (every && frames > 1) timer = every(ms, () => show({ pose, frame: (frame = (frame + 1) % frames) }))
+    },
+    /** Stop the timer, so the next pose starts again */
+    stop() {
+      timer?.cancel()
+      timer = current = undefined
     },
   }
 }
@@ -59,8 +95,11 @@ export function createFollower(isHidden: () => boolean) {
         isReading = false
       }
       const draw = () => {
-        if (!target || isHidden()) return
-        percents = slide(percents, target.percents)
+        if (!target) return
+        // The bars wait where they are while they are hidden, or empty when they were not drawn yet
+        percents = isHidden() ? { ...emptied(target.percents), ...percents } : slide(percents, target.percents)
+        // In the cards the processor and the memory go with their charts, which change once in each reading
+        if (target.style === 'cards' && !isHidden()) percents = { ...percents, ...only(['cpu', 'ram'], target.percents) }
         const view = { ...target, percents }
         const text = JSON.stringify(view)
         if (text !== drawn) show(view)
