@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.0.2...v1.1.0) (2026-12-22)
+
+
+### Features
+
+* add the cards style with Blink as a companion ([#6](https://github.com/djimenezm2/claude-code-statusline/issues/6)) ([2359925](https://github.com/djimenezm2/claude-code-statusline/commit/2359925350b46c0b58f8be1f4cbaf83e15a94fbb))
+
 ## [1.0.2](https://github.com/djimenezm2/claude-code-statusline/compare/v1.0.1...v1.0.2) (2026-12-22)
 
 
