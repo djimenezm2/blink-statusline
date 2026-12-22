@@ -73,6 +73,13 @@ async function folderPlaces($: Parameters<TestBody>[0], on: Parameters<TestBody>
     await ui.unmount()
     return found !== undefined && found !== null
   }
+  /** Tell whether the band over the prompt leaves an empty row, in the place of what the engine draws */
+  const hasEmptyRow = async () => {
+    const ui = await $.ui.mount({ ...SURFACE, component: 'AbovePrompt', requestId: 'AbovePrompt', props: BAND } as never)
+    const row = await ui.find({ type: 'Text' })
+    await ui.unmount()
+    return row?.text === ' '
+  }
   const draw = async (columns: number) => {
     const ui = await $.ui.mount({ ...SURFACE, component: 'StatusLine', requestId: 'line', props: { ...LINE, columns } } as never)
     await ui.unmount()
@@ -81,15 +88,17 @@ async function folderPlaces($: Parameters<TestBody>[0], on: Parameters<TestBody>
     const { change } = $.prompt as unknown as { change: (box: object) => Promise<unknown> }
     await change({ text, cursor: text.length, origin: { kind: 'engine' } })
   }
-  return { isIn, draw, write }
+  return { isIn, hasEmptyRow, draw, write }
 }
 
 test('the folder goes behind the interface once the cards are drawn, and hides while a menu is open', async ($, on) => {
-  const { isIn, draw, write } = await folderPlaces($, on, VIEW)
+  const { isIn, hasEmptyRow, draw, write } = await folderPlaces($, on, VIEW)
   expect(await isIn('Underlay')).toBe(false)
+  expect(await hasEmptyRow()).toBe(false)
   await draw(150)
   expect(await isIn('Underlay')).toBe(true)
   expect(await isIn('AbovePrompt')).toBe(false)
+  expect(await hasEmptyRow()).toBe(true)
   await write('/st')
   expect(await isIn('Underlay')).toBe(false)
   await write('hello')
