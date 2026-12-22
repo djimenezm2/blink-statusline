@@ -24,6 +24,7 @@ export const register: Register = on => {
   const greeter = createGreeter(() => follower.refill())
   const follower = createFollower(greeter.isPlaying)
   let creature = Math.floor(Math.random() * CREATURES.length)
+  let version = ''
   let reader: Awaited<ReturnType<typeof createReader>> | undefined
 
   on('session.start', async ($, e, next) => {
@@ -33,6 +34,7 @@ export const register: Register = on => {
     const { prefersReducedMotion } = await $.settings.read()
     if (prefersReducedMotion === true) await update($, frameOnScreen, () => null)
     else greet($, greeter)
+    version = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)).version
     const { read: readFigures } = (reader ??= await createReader($))
     follower.start((ms, tick) => $.clock.every(ms, tick), readFigures, view => void update($, figures, () => view))
     await $.command.register({ name: 'hello', description: 'Play the status line greeting again' })
@@ -67,7 +69,7 @@ export const register: Register = on => {
         margin,
         ...figureRow(frame, row, creature),
         dim(hasDivider(frame, row) ? '│  ' : '   '),
-        ...textRow(frame, row, creature),
+        ...textRow(frame, row, creature, version),
       ])
     } else {
       // Nothing is drawn until the first figures are known
