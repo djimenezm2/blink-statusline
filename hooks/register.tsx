@@ -27,16 +27,16 @@ export const register: Register = on => {
   let reader: Awaited<ReturnType<typeof createReader>> | undefined
 
   on('session.start', async ($, e, next) => {
-    const result = await next(e)
-    if (!e.isInteractive) return result
+    if (!e.isInteractive) return next(e)
 
-    await update($, frameOnScreen, () => null)
+    // The greeting starts first, before anything else is read
+    const { prefersReducedMotion } = await $.settings.read()
+    if (prefersReducedMotion === true) await update($, frameOnScreen, () => null)
+    else greet($, greeter)
     const { read: readFigures } = (reader ??= await createReader($))
     follower.start((ms, tick) => $.clock.every(ms, tick), readFigures, view => void update($, figures, () => view))
-    const { prefersReducedMotion } = await $.settings.read()
-    if (prefersReducedMotion !== true) greet($, greeter)
     await $.command.register({ name: 'hello', description: 'Play the status line greeting again' })
-    return result
+    return next(e)
   })
 
   on('turn.step', async function* ($, e, next) {
@@ -54,7 +54,7 @@ export const register: Register = on => {
     return { text: 'Hello!' }
   })
 
-  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+  on('ui.render', { component: 'StatusLine' }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
     const { columns, maxRows } = e.props
     const frame = await read($, frameOnScreen)
@@ -69,10 +69,9 @@ export const register: Register = on => {
         dim(hasDivider(frame, row) ? '│  ' : '   '),
         ...textRow(frame, row, creature),
       ])
-    } else if (view) {
-      rows = layout(view, columns - 2 * MARGIN, maxRows)
     } else {
-      return next(e)
+      // Nothing is drawn until the first figures are known
+      rows = view ? layout(view, columns - 2 * MARGIN, maxRows) : []
     }
     return (
       <Box flexDirection="column">
