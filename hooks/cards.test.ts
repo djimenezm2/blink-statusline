@@ -121,6 +121,14 @@ test('the companion has every pose in three rows of the same width', async () =>
   expect(text(companion('needsYou', 0)[0]!)).toContain('hey!')
 })
 
+test('the letters of its sleep climb one by one from the ground to over its head', async () => {
+  const letters = (frame: number) => companion('rests', frame).map(row => text(row).slice(8).trimEnd())
+  expect(letters(0)).toEqual(['', '', ' z'])
+  expect(letters(1)).toEqual(['', '  z', ' z'])
+  expect(letters(2)).toEqual(['   Z', '  z', ' z'])
+  expect(letters(3)).toEqual(letters(2))
+})
+
 test('the companion never has more than one timer, and none while it is off', async () => {
   const timers: { ms: number; tick: () => void; isOn: boolean }[] = []
   const every = (ms: number, tick: () => void) => {

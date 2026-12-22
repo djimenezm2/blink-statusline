@@ -42,8 +42,8 @@ export function pixels(rows: string[], colors: Record<string, string>): Part[][]
   )
 }
 
-/** What is written beside the body, in the first two rows */
-type Sign = [Part[], Part[]]
+/** What is written beside the body in each row, from the top */
+type Sign = Part[][]
 
 /** Write a word in a bubble that comes out of the body */
 function bubble(word: string, color: string, backgroundColor: string, tail = '#767676'): Sign {
@@ -70,10 +70,11 @@ function scene(pose: Pose, frame: number): { body: string[]; colors: Record<stri
     const body = frame === 1 ? [HEAD, EYES, ...BASE, NOTHING] : [frame === 2 ? LIGHT_OFF : LIGHT_ON, HEAD, EYES, ...BASE]
     return { body, colors: COLORS, sign: bubble('hey!', '#262626', '#ffd74c', '#ffd74c') }
   }
+  const letter = (text: string, from: number): Part[] => (frame < from ? [] : [{ text, color: '#8a8a8a', isBold: true }])
   return {
     body: [LIGHT_OFF, HEAD, EYES, ...BASE],
     colors: { ...COLORS, ...ASLEEP_COLORS },
-    sign: [[{ text: ['', ' z', ' z z', ' z zZ'][frame]!, color: '#8a8a8a', isBold: true }], []],
+    sign: [letter('   Z', 2), letter('  z', 1), letter(' z', 0)],
   }
 }
 
