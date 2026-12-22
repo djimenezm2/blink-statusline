@@ -73,7 +73,7 @@ claude plugin update statusline@claude-code-statusline
 | 📁, 🌿 | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
 | ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
 
-Colors are green under 70%, yellow from 70% and red from 90%. In a narrow terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
+Colors are green under 70%, yellow from 70% and red from 90%. Everything goes in two rows when it fits, and otherwise the folder takes a first row of its own. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
 `/hello` plays the greeting again with another creature, and `/hello 1` to `/hello 4` choose one. The greeting is not played when `prefersReducedMotion` is on in the settings.
 

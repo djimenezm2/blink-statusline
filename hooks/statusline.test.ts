@@ -180,3 +180,15 @@ test('the branch of a folder is not shown beside another folder', async () => {
   state.git = () => Promise.reject(new Error('timed out'))
   expect((await reader.read()).branch).toBe(undefined)
 })
+
+test('a folder that does not fit takes a first row of its own and the bars keep their length', async () => {
+  const forms = new Set<number>()
+  for (let length = 5; length <= 90; length += 5) {
+    const view = { ...VIEW, branch: BRANCH, folder: 'a'.repeat(length) }
+    const rows = layout(view, 150, 5).map(text)
+    forms.add(rows.length)
+    expect(rows.slice(-2).map(row => row.split('▆').length - 1)).toEqual([12, 28])
+    expect(rows[0]!).toContain(view.folder)
+  }
+  expect([...forms]).toEqual([2, 3])
+})

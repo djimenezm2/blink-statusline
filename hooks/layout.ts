@@ -154,14 +154,19 @@ function singleForm({ model, context, limits, folder, time, cost }: Cells): Part
   return [model, context, ...limits, folder, [...time, DOT, ...cost]]
 }
 
-/** Place everything in the widest form that fits the given columns and rows, each form with the longest bars it can */
+/**
+ * Place everything in the first form that fits the given columns and rows
+ *
+ * The two rows of the wide form always have the longest bars, and the other forms shorten them as much as needed
+ */
 export function layout(view: View, width: number, maxRows: number): Part[][] {
   const bars = BAR_LENGTHS.map(lengths => barCells(view, lengths))
   const whole = fixedCells(view, uprightBar)
   // These forms place the memory right above the processor
   const short = fixedCells(withShortFolder(view, width), stackedBar)
-  for (const [form, fixed] of [[wideForm, whole], [mediumForm, short], [narrowForm, short]] as const) {
-    for (const cells of bars) {
+  const forms = [[wideForm, whole, bars.slice(0, 1)], [mediumForm, short, bars], [narrowForm, short, bars]] as const
+  for (const [form, fixed, choices] of forms) {
+    for (const cells of choices) {
       const rows = form({ ...fixed, ...cells })
       if (rows.length <= maxRows && rows.every(row => widthOf(row) <= width)) return rows
     }
