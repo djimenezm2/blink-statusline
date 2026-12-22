@@ -4,7 +4,16 @@
 
 # Status Line for Claude Code
 
-A status line that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles, and Blink stays as a companion in one of them.
+A status line that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles. Every computer starts with the cards, where Blink stays as a companion:
+
+```
+~/code/my-app · main +2 ~5 ?1
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▄▀▀▄   Opus 5.6 high   2h10m up   5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64% ↻ 2h43m   cpu ▃▄▄▅▄▃▄▄▅▄▄▃▄▄▄ 45%  swap ▁  8%
+ ▀▀▀▀▀▀  ctx ▆▆▆▆▆▆▆▆▆▆ 36%  $12.50   7d ▆▆▆▆▆▆▆▆▆▆▆▆ 82% ↻ 4d15h   ram ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂ 24%  disk ▄ 48%
+```
+
+The original style keeps everything in rows with aligned columns:
 
 ```
 🤖 Opus 5.6 high           │ ⏳ 5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64%  ↻ 2h43m │ ⏱  2h10m  │ 📁 my-app · 🌿 main +2 ~5 ?1
@@ -78,7 +87,7 @@ claude plugin update statusline@claude-code-statusline
 | 📁, 🌿 | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
 | ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
 
-Colors are green under 70%, yellow from 70% and red from 90%. In the bars that lie down, a darker cell at the end is half a cell. Everything goes in two rows when it fits, and otherwise the folder takes a first row of its own. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
+Colors are green under 70%, yellow from 70% and red from 90%. In the bars that lie down, a darker cell at the end is half a cell. In the original style everything goes in two rows when it fits, and otherwise the folder takes a first row of its own. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
 The time left until a limit starts over is written as `<1m` in its last minute.
 
@@ -87,8 +96,8 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 | Command | What it does |
 | --- | --- |
 | `/statusline style` | Lists the styles and marks the one in use |
-| `/statusline style original` | The rows shown above, which is the style everyone starts with |
-| `/statusline style cards` | Blocks of color, with the last fifteen seconds of the processor and the memory, and Blink as a companion |
+| `/statusline style cards` | Blocks of color, with the last fifteen seconds of the processor and the memory, and Blink as a companion, which is the style everyone starts with |
+| `/statusline style original` | Rows with aligned columns |
 | `/statusline companion off` | Hides the companion of the cards, and `on` brings it back |
 | `/statusline hello` | Plays the greeting again |
 

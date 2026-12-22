@@ -20,6 +20,15 @@ test('a style chosen in a session without a status line is saved', async ($, on)
   expect(saved).toEqual({ style: 'cards', hasCompanion: false })
 })
 
+test('a computer where nobody chose starts with the cards, and keeps the original where it was chosen', async ($, on) => {
+  let saved: unknown
+  on('store.get', () => ({ value: saved }))
+  const list = async () => (await $.command.run({ ...TYPED, args: 'style' })).text
+  expect(await list()).toContain('● cards')
+  saved = { style: 'original', hasCompanion: true }
+  expect(await list()).toContain('● original')
+})
+
 test('a choice that cannot be saved is told', async ($, on) => {
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => {
