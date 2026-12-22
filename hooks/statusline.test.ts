@@ -4,7 +4,7 @@ import { bar, cardBar, lowBar, stackedBar, uprightBar } from './bars'
 import { figureRow, FRAME_MS, FRAMES, ROWS, textRow } from './greeting'
 import { layout, shortTime } from './layout'
 import { busyBetween, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings } from './machine'
-import { slide } from './motion'
+import { createFollower, slide } from './motion'
 import { joined, widthOf } from './parts'
 import type { Part } from './parts'
 import { folderName, modelName, parseGit, savedEffort, shortPath } from './session'
@@ -130,6 +130,24 @@ test('bars fill from empty and reach their value step by step', async () => {
   expect(steps).toEqual([...steps].sort((a, b) => a - b))
   expect(steps.length > 5).toBe(true)
   expect(shown).toEqual(PERCENTS)
+})
+
+test('the folder is known while the greeting plays, and the bars wait empty until it ends', async () => {
+  let isGreeting = true
+  const ticks: (() => void)[] = []
+  const shown: View[] = []
+  const follower = createFollower(() => isGreeting)
+  follower.start((_, tick) => (ticks.push(tick), { cancel: () => {} }), async () => VIEW, view => void shown.push(view))
+  await new Promise<void>(resolve => resolve())
+  await new Promise<void>(resolve => resolve())
+  const draw = ticks[1]!
+  draw()
+  draw()
+  expect(shown.length).toBe(1)
+  expect([shown[0]!.path, shown[0]!.percents.sevenDay]).toEqual(['~/dev/app', 0])
+  isGreeting = false
+  draw()
+  expect(shown[1]!.percents.sevenDay).toBe(32)
 })
 
 test('the effort is known from the settings before the first message', async () => {

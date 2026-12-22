@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementConstructor, EngineInterface, Register, TextProps } from 'claude-code'
 
-import { cards, folderStrip } from './cards'
+import { CARD_ROWS, cards, folderStrip, isFolderRowFree } from './cards'
 import { companion } from './companion'
 import type { Pose } from './companion'
 import { figureRow, hasDivider, ROWS, textRow, WIDTH } from './greeting'
@@ -11,12 +11,12 @@ import { dim, joined, plain } from './parts'
 import type { Part } from './parts'
 import { createReader } from './sources'
 import { askedOf, DEFAULTS, styleList } from './styles'
-import type { Choices } from '../types'
+import type { Choices, Frame } from '../types'
 
 const frameOnScreen = atom({ plugin: 'statusline', key: 'frame' } as const, null)
 const figures = atom({ plugin: 'statusline', key: 'figures' } as const, null)
-
 const companionOnScreen = atom({ plugin: 'statusline', key: 'companion' } as const, { pose: 'rests', frame: 0 })
+const draft = atom({ plugin: 'statusline', key: 'draft' } as const, { text: '', cursor: 0 })
 
 /** Columns of space on each side, as Claude Code leaves around the rest of the footer */
 const MARGIN = 2
@@ -35,6 +35,12 @@ function move($: EngineInterface, mover: ReturnType<typeof createCompanion>, to:
   const every = (ms: number, tick: () => void) => (isStill ? { cancel: () => {} } : $.clock.every(ms, tick))
   mover.take(to, every, next => void update($, companionOnScreen, () => next))
 }
+
+/** The rows under the folder that belong to Claude Code, which are the prompt box with its two lines and the mode */
+const ROWS_OF_PROMPT = 4
+
+/** Tell whether the greeting is on screen, which needs more room than the figures */
+const hasGreeting = (frame: Frame, columns: number, maxRows: number) => frame !== null && maxRows >= ROWS && columns >= WIDTH
 
 /** Draw the parts of a row */
 const draw = (row: Part[], Text: ElementConstructor<TextProps>) =>
@@ -55,6 +61,7 @@ export const register: Register = on => {
   const choices = () => reader?.choices() ?? DEFAULTS
   let version = ''
   let areCardsDrawn = false
+  let rowsAllowed = 0
   let reader: Awaited<ReturnType<typeof createReader>> | undefined
 
   on('session.start', async ($, e, next) => {
@@ -120,10 +127,40 @@ export const register: Register = on => {
     return { text: 'Hello!' }
   })
 
-  // The folder of the cards has a row of its own over the prompt, outside the status line
+  on('prompt.edit', async ($, e, next) => {
+    const box = await next(e)
+    await update($, draft, () => box)
+    return box
+  })
+
+  on('prompt.change', async ($, e, next) => {
+    await update($, draft, () => ({ text: e.text, cursor: e.cursor }))
+    return next(e)
+  })
+
+  // In fullscreen the folder of the cards is drawn behind the window, in the row over the prompt where Claude Code
+  // writes its notices at the right, and a notice that needs the place of the folder covers it
+  on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
+    const view = await read($, figures)
+    const frame = await read($, frameOnScreen)
+    const { text, cursor } = await read($, draft)
+    const { columns, rows } = e.props
+    if (!view || !areCardsDrawn || !isFolderRowFree(text, cursor, columns)) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const rowsBelow = ROWS_OF_PROMPT + (hasGreeting(frame, columns, rowsAllowed) ? ROWS : CARD_ROWS)
+    return (
+      <Box flexDirection="column">
+        <Box height={Math.max(0, rows - rowsBelow - 1)} />
+        <Box>{draw(folderStrip(view, columns), Text)}</Box>
+      </Box>
+    )
+  })
+
+  // Without fullscreen or with reduced motion nothing can be drawn behind, so the folder takes a row of its own
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const view = await read($, figures)
-    if (!view || !areCardsDrawn || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+    const isBehind = e.viewport?.isFullscreen === true && !isStill
+    if (!view || !areCardsDrawn || isBehind || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     return <Box>{draw(folderStrip(view, e.props.bodyColumns), Text)}</Box>
   })
@@ -139,9 +176,10 @@ export const register: Register = on => {
     const { pose, frame: step } = await read($, companionOnScreen)
     const inCards = view?.style === 'cards' ? cards(view, width, maxRows, companion(pose, step)) : undefined
     areCardsDrawn = inCards !== undefined
+    rowsAllowed = maxRows
 
     let rows: Part[][]
-    if (frame !== null && maxRows >= ROWS && columns >= WIDTH) {
+    if (frame !== null && hasGreeting(frame, columns, maxRows)) {
       const margin = plain(' '.repeat(Math.max(0, Math.floor((columns - WIDTH) / 2))))
       rows = Array.from({ length: ROWS }, (_, row) => [
         margin,

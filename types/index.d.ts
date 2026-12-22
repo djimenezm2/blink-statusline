@@ -13,6 +13,9 @@ export type Choices = { style: StyleName; hasCompanion: boolean }
 /** What the companion does and the frame of it on screen */
 export type Companion = { pose: 'works' | 'thinks' | 'needsYou' | 'rests'; frame: number }
 
+/** What is written in the prompt box and the place of the cursor in it */
+export type Draft = { text: string; cursor: number }
+
 /** Everything the status line shows as a percentage, absent where there is no figure yet */
 export type Percents = Partial<Record<'context' | 'fiveHour' | 'sevenDay' | 'ram' | 'swap' | 'cpu' | 'disk', number>>
 
@@ -38,6 +41,6 @@ export type View = Choices & {
 
 declare module 'claude-code' {
   interface PluginState {
-    statusline: { frame: Frame; figures: View | null; companion: Companion }
+    statusline: { frame: Frame; figures: View | null; companion: Companion; draft: Draft }
   }
 }

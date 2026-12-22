@@ -20,6 +20,9 @@ export function slide(shown: Percents, target: Percents): Percents {
   return Object.fromEntries(moved)
 }
 
+/** Give the same percentages at zero */
+const emptied = (percents: Percents): Percents => Object.fromEntries(Object.keys(percents).map(key => [key, 0]))
+
 /** Make the player of the greeting, which shows every frame in order and then calls the given function */
 export function createGreeter(whenOver: () => void) {
   let timer: { cancel: () => void } | undefined
@@ -84,8 +87,9 @@ export function createFollower(isHidden: () => boolean) {
         isReading = false
       }
       const draw = () => {
-        if (!target || isHidden()) return
-        percents = slide(percents, target.percents)
+        if (!target) return
+        // The bars wait where they are while they are hidden, or empty when they were not drawn yet
+        percents = isHidden() ? { ...emptied(target.percents), ...percents } : slide(percents, target.percents)
         const view = { ...target, percents }
         const text = JSON.stringify(view)
         if (text !== drawn) show(view)

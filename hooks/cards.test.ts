@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { chart } from './bars'
-import { cards, folderStrip } from './cards'
+import { cards, folderStrip, isFolderRowFree } from './cards'
 import { companion, COMPANION_WIDTH, POSES } from './companion'
 import type { Pose } from './companion'
 import { createCompanion } from './motion'
@@ -98,6 +98,13 @@ test('the folder is whole over the prompt, and is cut only when the terminal is 
   expect(widthOf(folderStrip(long, 60)) <= 60).toBe(true)
   expect(text(folderStrip({ ...VIEW, branch: null }, 150))).toBe(' ~/dev/my-app  ·  no repo ')
   expect(text(folderStrip({ ...VIEW, branch: undefined }, 150))).toBe(' ~/dev/my-app ')
+})
+
+test('the folder leaves its row to the menus of the prompt and to a text of more than one row', async () => {
+  const isFree = (draft: string, columns = 100) => isFolderRowFree(draft, draft.length, columns)
+  for (const draft of ['', 'fix the login', 'write to ana@example.com', 'see @src/app.ts and fix it', 'a'.repeat(95)]) expect(isFree(draft)).toBe(true)
+  for (const draft of ['/sta', '@', 'see @src/ap', 'one\ntwo', 'a'.repeat(96)]) expect(isFree(draft)).toBe(false)
+  expect(isFolderRowFree('see @src and go', 8, 100)).toBe(false)
 })
 
 test('the companion has every pose in four rows of the same width, and stands in the middle of them', async () => {

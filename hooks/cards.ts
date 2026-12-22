@@ -12,10 +12,12 @@ const DARK_CARD = '#262626'
 const CONTEXT_LENGTH = 10
 const LIMIT_LENGTH = 12
 const SHORT_CHART_LENGTH = 10
+/** The columns of the prompt box that its text does not use, with one more for the cursor */
+const PROMPT_MARGIN = 4
 const LIMITS = [['5h', 'fiveHour'], ['7d', 'sevenDay']] as const
 
 /** How many rows the cards take, two of figures between two of padding */
-const ROWS = 4
+export const CARD_ROWS = 4
 
 const label = (text: string): Part => ({ text, color: '#8a8a8a' })
 const strong = (text: string): Part => ({ text, color: '#e4e4e4', isBold: true })
@@ -87,9 +89,19 @@ export function folderStrip(view: View, width: number): Part[] {
   return onCard(rowOf(withShortFolder({ ...view, folder: view.path }, width, rowOf)), LIGHT_CARD)
 }
 
+/**
+ * Tell whether the row over the prompt is free, with the prompt box in a single row and no menu over it
+ *
+ * The menus open while a command that starts with / or a name after @ is being written
+ */
+export function isFolderRowFree(draft: string, cursor: number, columns: number): boolean {
+  const hasMenu = draft.startsWith('/') || /(^|\s)@\S*$/.test(draft.slice(0, cursor))
+  return !hasMenu && !draft.includes('\n') && widthOf([plain(draft)]) < columns - PROMPT_MARGIN
+}
+
 /** Place blocks with the same number of rows side by side */
 const beside = (blocks: Part[][][]): Part[][] =>
-  Array.from({ length: ROWS }, (_, row) => blocks.flatMap((block, i) => (i === 0 ? block[row]! : [plain(' '), ...block[row]!])))
+  Array.from({ length: CARD_ROWS }, (_, row) => blocks.flatMap((block, i) => (i === 0 ? block[row]! : [plain(' '), ...block[row]!])))
 
 /**
  * Place the companion and every card side by side, or give undefined when they do not fit in the given columns and rows
@@ -97,7 +109,7 @@ const beside = (blocks: Part[][][]): Part[][] =>
  * In a narrower terminal the charts get shorter first and then the companion leaves
  */
 export function cards(view: View, width: number, maxRows: number, companion: Part[][]): Part[][] | undefined {
-  if (maxRows < ROWS) return undefined
+  if (maxRows < CARD_ROWS) return undefined
   const [model, limits] = [modelRows(view), limitRows(view)]
   const form = (chartLength: number, hasCompanion: boolean) => {
     const machine = machineRows(view, chartLength)
