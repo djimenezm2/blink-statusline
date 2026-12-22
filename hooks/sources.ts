@@ -138,8 +138,10 @@ function wholePercents(percents: { [key in keyof Percents]: number | undefined }
  *
  * Its read function answers at once with what is known, while the slow figures are read apart, each every so many calls
  * and never twice at the same time
+ *
+ * Whether the person asked for less motion is given, and read again with the rest of the settings
  */
-export async function createReader($: EngineInterface) {
+export async function createReader($: EngineInterface, isStill = false) {
   const [{ platform }, usageFolder, unixHome, windowsHome] = await Promise.all([
     $.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR'), $.env.get('HOME'), $.env.get('USERPROFILE'),
   ])
@@ -150,7 +152,7 @@ export async function createReader($: EngineInterface) {
   let calls = 0
   let last: { model: string; folder: string } | undefined
   let effortInUse: string | undefined
-  let settings: Settings = { isFast: false, isStill: false }
+  let settings: Settings = { isFast: false, isStill }
   let branch: View['branch']
   let machine: Machine = {}
   let disk: number | undefined
@@ -183,7 +185,6 @@ export async function createReader($: EngineInterface) {
   return {
     /** Keep the effort of the last message, or undefined when its model has none */
     noteEffort: (effort: string | undefined) => (effortInUse = effort),
-    choices: () => choices,
     /** Use some choices from now on, without waiting to read them again */
     noteChoices: (chosen: Choices) => (choices = chosen),
     async read(): Promise<View> {

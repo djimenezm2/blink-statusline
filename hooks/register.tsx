@@ -39,8 +39,8 @@ function noteDraft($: EngineInterface, { text, cursor }: { text: string; cursor:
 /** Move the companion to a pose, without a timer when the person asked for less motion, or stop it while it is not drawn */
 function move($: EngineInterface, mover: ReturnType<typeof createCompanion>, to: Pose, isDrawn: boolean, isStill: boolean) {
   if (!isDrawn) return mover.stop()
-  const every = (ms: number, tick: () => void) => (isStill ? { cancel: () => {} } : $.clock.every(ms, tick))
-  mover.take(to, every, next => void update($, companionOnScreen, () => next))
+  const every = (ms: number, tick: () => void) => $.clock.every(ms, tick)
+  mover.take(to, isStill ? undefined : every, next => void update($, companionOnScreen, () => next))
 }
 
 /** The rows under the folder that belong to Claude Code, which are the prompt box with its two lines and the mode */
@@ -73,6 +73,8 @@ export const register: Register = on => {
   /** The size of the status line the last time it was drawn, without a limit of columns until then */
   let size = { columns: Infinity, maxRows: 0 }
   let isCompanionDrawn = false
+  /** What is written in the prompt box, and whether it leaves free the row of the folder */
+  let draft = { text: '', cursor: 0 }
   let isRowFree = true
   let isMouseOff = false
   let reader: Awaited<ReturnType<typeof createReader>> | undefined
@@ -87,15 +89,16 @@ export const register: Register = on => {
     else greet($, greeter)
     isMouseOff = /^(1|true|yes|on)$/i.test((await $.env.get('CLAUDE_CODE_DISABLE_MOUSE')) ?? '')
     // What was already written in the prompt box counts too, as after a reload
-    const { text, cursor } = await $.prompt.read()
-    isRowFree = isFolderRowFree(text, cursor, size.columns)
+    draft = await $.prompt.read()
+    isRowFree = isFolderRowFree(draft.text, draft.cursor, size.columns)
     await update($, hasFolderRow, () => isRowFree)
     version = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)).version
-    const { read: readFigures } = (reader ??= await createReader($))
+    const { read: readFigures } = (reader ??= await createReader($, isStill))
     follower.start((ms, tick) => $.clock.every(ms, tick), readFigures, view => {
       void update($, figures, () => view)
       // The choices, the size of the terminal and the settings may have changed since the last figures
       isStill = view.isStill
+      isRowFree = noteDraft($, draft, size.columns, isRowFree)
       move($, mover, pose, isCompanionDrawn, isStill)
     })
     return next(e)
@@ -128,15 +131,17 @@ export const register: Register = on => {
   on('command.run', { command: 'statusline' }, async ($, e, next) => {
     const asked = askedOf(e.args ?? '')
     if (asked === undefined) return next(e)
-    const saved = await readChoices($).catch(() => DEFAULTS)
     if (asked.kind === 'list') {
+      const saved = await readChoices($).catch(() => DEFAULTS)
       const list = styleList(saved.style)
       return { text: asked.unknown === undefined ? list : `There is no style called ${asked.unknown}\n\n${list}` }
     }
     if (asked.kind !== 'hello') {
-      const hasCompanion = asked.kind === 'companion' ? (asked.isOn ?? !saved.hasCompanion) : saved.hasCompanion
-      const chosen = { style: asked.kind === 'style' ? asked.style : saved.style, hasCompanion }
+      let chosen: Choices
       try {
+        chosen = await readChoices($)
+        if (asked.kind === 'style') chosen = { ...chosen, style: asked.style }
+        else chosen = { ...chosen, hasCompanion: asked.isOn ?? !chosen.hasCompanion }
         await $.store.set('choices', chosen)
       } catch {
         return { text: 'The choice could not be saved, so nothing changed' }
@@ -144,20 +149,21 @@ export const register: Register = on => {
       reader?.noteChoices(chosen)
       if (asked.kind === 'style') return { text: `The status line now has the style ${asked.style} in every session of this computer` }
       const note = chosen.style === 'cards' ? '' : ', and it is drawn with /statusline style cards'
-      return { text: `The companion is ${hasCompanion ? 'on' : 'off'} in every session of this computer${note}` }
+      return { text: `The companion is ${chosen.hasCompanion ? 'on' : 'off'} in every session of this computer${note}` }
     }
     greet($, greeter)
     return { text: 'Hello!' }
   })
 
   on('prompt.edit', async ($, e, next) => {
-    const box = await next(e)
-    isRowFree = noteDraft($, box, size.columns, isRowFree)
-    return box
+    draft = await next(e)
+    isRowFree = noteDraft($, draft, size.columns, isRowFree)
+    return draft
   })
 
   on('prompt.change', ($, e, next) => {
-    isRowFree = noteDraft($, e, size.columns, isRowFree)
+    draft = { text: e.text, cursor: e.cursor }
+    isRowFree = noteDraft($, draft, size.columns, isRowFree)
     return next(e)
   })
 
@@ -199,7 +205,7 @@ export const register: Register = on => {
     const { pose, frame: step } = await read($, companionOnScreen)
     size = { columns, maxRows }
     const fit = view?.style === 'cards' ? fitCards(view, width, maxRows) : undefined
-    isCompanionDrawn = fit?.hasCompanion === true
+    isCompanionDrawn = fit?.hasCompanion === true && !hasGreeting(frame, columns, maxRows)
 
     let rows: Part[][]
     if (frame !== null && hasGreeting(frame, columns, maxRows)) {

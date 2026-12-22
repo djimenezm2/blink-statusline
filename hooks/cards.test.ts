@@ -165,6 +165,20 @@ test('the companion never has more than one timer, and none while it is off', as
   expect(shown).toEqual(['works 0', 'works 1', 'rests 0'])
 })
 
+test('the companion stops or starts moving in the same pose when the person asks for less motion', async () => {
+  let running = 0
+  const every = () => {
+    running += 1
+    return { cancel: () => void (running -= 1) }
+  }
+  const mover = createCompanion()
+  const runningAfter = (canMove: boolean) => {
+    mover.take('rests', canMove ? every : undefined, () => {})
+    return running
+  }
+  expect([true, true, false, false, true].map(runningAfter)).toEqual([1, 1, 0, 0, 1])
+})
+
 test('the command understands the greeting and the styles, and leaves the rest to Claude Code', async () => {
   expect(askedOf('hello')).toEqual({ kind: 'hello' })
   expect(askedOf('style')).toEqual({ kind: 'list' })

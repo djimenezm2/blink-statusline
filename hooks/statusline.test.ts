@@ -213,6 +213,12 @@ test('the effort of a message is not kept for another model', async () => {
   expect((await reader.read()).effort).toBe(undefined)
 })
 
+test('the first figures keep the reduced motion known at the start of the session', async () => {
+  const engine = fakeEngine({ model: 'claude-opus-5-6', cwd: '/a', git: async () => ({ stdout: '' }) })
+  engine.settings.read = () => new Promise(() => {})
+  expect((await (await createReader(engine, true)).read()).isStill).toBe(true)
+})
+
 test('the branch of a folder is not shown beside another folder', async () => {
   const state = { model: 'claude-opus-5-6', cwd: '/a', git: async () => ({ stdout: '## main\n' }) }
   const reader = await createReader(fakeEngine(state))

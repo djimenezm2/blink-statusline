@@ -48,20 +48,24 @@ export function createGreeter(whenOver: () => void) {
   }
 }
 
-/** Make the mover of the companion, which runs a timer only while its pose has more than one frame */
+/** Make the mover of the companion, which runs a timer only while it can move and its pose has more than one frame */
 export function createCompanion() {
   let timer: { cancel: () => void } | undefined
   let current: Pose | undefined
+  let couldMove = false
   return {
-    take(pose: Pose, every: Every, show: (companion: Companion) => void) {
-      if (pose === current) return
+    /** Show a pose, moving with the given clock or still on its first frame without one */
+    take(pose: Pose, every: Every | undefined, show: (companion: Companion) => void) {
+      const canMove = every !== undefined
+      if (pose === current && canMove === couldMove) return
       current = pose
+      couldMove = canMove
       timer?.cancel()
       timer = undefined
       let frame = 0
       show({ pose, frame })
       const { frames, ms } = POSES[pose]
-      if (frames > 1) timer = every(ms, () => show({ pose, frame: (frame = (frame + 1) % frames) }))
+      if (every && frames > 1) timer = every(ms, () => show({ pose, frame: (frame = (frame + 1) % frames) }))
     },
     /** Stop the timer, so the next pose starts again */
     stop() {
