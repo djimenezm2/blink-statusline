@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.1.0...v1.2.0) (2026-12-22)
+
+
+### Features
+
+* leave an empty row over the folder ([#10](https://github.com/djimenezm2/claude-code-statusline/issues/10)) ([25a6ffb](https://github.com/djimenezm2/claude-code-statusline/commit/25a6ffb0e859de2f707a6198aae271bd713c210d))
+* start with the cards style ([#8](https://github.com/djimenezm2/claude-code-statusline/issues/8)) ([def6c2c](https://github.com/djimenezm2/claude-code-statusline/commit/def6c2c695abaaef3b9d698b2836ff91c24b138d))
+
 ## [1.1.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.0.2...v1.1.0) (2026-12-22)
 
 
