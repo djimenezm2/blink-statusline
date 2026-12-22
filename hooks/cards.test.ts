@@ -96,7 +96,7 @@ test('the folder is whole over the prompt, and is cut only when the terminal is 
   const long = { ...VIEW, path: '~/dev/my-app/worktrees/fix-login-screen/src/components/forms/address' }
   expect(text(folderStrip(long, 150))).toBe(` ${long.path}  ·  main +2 ~5 ?1 `)
   expect(widthOf(folderStrip(long, 60)) <= 60).toBe(true)
-  expect(text(folderStrip({ ...VIEW, branch: null }, 150))).toBe(' ~/dev/my-app  ·  no repo ')
+  expect(text(folderStrip({ ...VIEW, branch: null }, 150))).toBe(' ~/dev/my-app  ·  not in a git repo ')
   expect(text(folderStrip({ ...VIEW, branch: undefined }, 150))).toBe(' ~/dev/my-app ')
 })
 

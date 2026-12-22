@@ -83,7 +83,7 @@ function machineRows({ percents, history }: View, chartLength: number): Card | u
 /** Write the whole folder and the branch in one row, cut only when they do not fit in the given columns */
 export function folderStrip(view: View, width: number): Part[] {
   const rowOf = ({ folder, branch }: View): Part[] => {
-    const name = branch ? [{ text: branch.name, color: ACCENT }, ...branchCounts(branch)] : [label('no repo')]
+    const name = branch ? [{ text: branch.name, color: ACCENT }, ...branchCounts(branch)] : [label('not in a git repo')]
     return [plain(' '), strong(folder), ...(branch === undefined ? [] : [label('  ·  '), ...name]), plain(' ')]
   }
   return onCard(rowOf(withShortFolder({ ...view, folder: view.path }, width, rowOf)), LIGHT_CARD)
