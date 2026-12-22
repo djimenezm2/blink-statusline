@@ -7,7 +7,8 @@
 A status line that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles. Every computer starts with the cards, where Blink stays as a companion:
 
 ```
-~/code/my-app │ main +2 ~5 ?1
+                                                                      ~/code/my-app │ main +2 ~5 ?1
+
 ────────────────────────────────────────────────────────────────────────────────────────────────────
   ▄▀▀▄   Opus 5.6 high   2h10m up   5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64% ↻ 2h43m   cpu ▃▄▄▅▄▃▄▄▅▄▄▃▄▄▄ 45%  swap ▁  8%
  ▀▀▀▀▀▀  ctx ▆▆▆▆▆▆▆▆▆▆ 36%  $12.50   7d ▆▆▆▆▆▆▆▆▆▆▆▆ 82% ↻ 4d15h   ram ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂ 24%  disk ▄ 48%
@@ -16,7 +17,8 @@ A status line that shows the model, the context, the plan limits, the cost, the 
 The original style keeps everything in rows with aligned columns:
 
 ```
-~/code/my-app │ main +2 ~5 ?1
+                                                                      ~/code/my-app │ main +2 ~5 ?1
+
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 🤖 Opus 5.6 high           │ ⏳ 5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64% ↻ 2h43m │ ⏱  2h10m  │ ram ▁ 24%  swap ▁ 8%
 🧠 ctx ▆▆▆▆▆▆▆▆▆▆▆▆ 36%    │ 📅 7d ▆▆▆▆▆▆▆▆▆▆▆▆ 82% ↻ 4d15h │ 💰 $12.50 │ cpu ▃ 45%  disk ▃ 48%
@@ -107,7 +109,7 @@ A choice counts for every session of the computer, also the ones already open. A
 
 The companion types on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
 
-In both styles the folder with its branch goes right over the prompt, in the row where Claude Code writes its notices. A notice that needs that place covers it, and it hides while a menu or a text of more than one row is open.
+In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
 
 When `prefersReducedMotion` is on in the settings, sessions open without the greeting and the companion stays still.
 

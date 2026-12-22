@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { folderStrip, isFolderRowFree } from './folder'
+import { folderStrip } from './folder'
 import { widthOf } from './parts'
 import type { Part } from './parts'
 import type { View } from '../types'
@@ -17,11 +17,4 @@ test('the folder is whole over the prompt, and is cut only when the terminal is 
   expect(widthOf(folderStrip(long, 60)) <= 60).toBe(true)
   expect(text(folderStrip({ ...VIEW, branch: null }, 150))).toBe(' ~/dev/my-app │ not in a git repo ')
   expect(text(folderStrip({ ...VIEW, branch: undefined }, 150))).toBe(' ~/dev/my-app ')
-})
-
-test('the folder leaves its row to the menus of the prompt and to a text of more than one row', async () => {
-  const isFree = (draft: string, columns = 100) => isFolderRowFree(draft, draft.length, columns)
-  for (const draft of ['', 'fix the login', 'write to ana@example.com', 'see @src/app.ts and fix it', 'a'.repeat(95)]) expect(isFree(draft)).toBe(true)
-  for (const draft of ['/sta', '@', 'see @src/ap', 'one\ntwo', 'a'.repeat(96)]) expect(isFree(draft)).toBe(false)
-  expect(isFolderRowFree('see @src and go', 8, 100)).toBe(false)
 })

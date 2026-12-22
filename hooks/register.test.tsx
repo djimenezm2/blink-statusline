@@ -58,72 +58,33 @@ const SURFACE = { plugin: 'statusline', surface: 'terminal', viewport: { columns
 const LINE = { text: null, isManaged: false, isWorking: false, maxRows: 5, view: {} }
 const BAND = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 5, bodyColumns: 150, scroll: { offset: 0, bodyRows: 5 }, view: {} }
 
-/** Stand for the engine with some figures on screen, and give the readers of the two places of the folder */
-async function folderPlaces($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], view: View) {
+/** Stand for the engine with some figures on screen, and give what draws the status line and reads the band over the prompt */
+async function onScreen($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], view: View) {
   on('state.get', (_, e, next) => (e.key === 'figures' ? { value: { value: view, version: 1 } } : next(e)))
-  on('prompt.change', (_, e) => ({ text: e.text, cursor: e.cursor }) as never)
   on('ui.render', (engine, e) => {
     const { Text } = engine.ui.resolve(e)
     return <Text>nothing</Text>
   })
-  /** Count the rows from the folder behind the interface to the end of the window */
-  const rowsUnder = async () => {
-    const props = { columns: 150, rows: 40, isWorking: false, view: {} }
-    const ui = await $.ui.mount({ ...SURFACE, component: 'Underlay', requestId: 'Underlay', props } as never)
-    const over = await ui.find({ key: 'over' })
-    await ui.unmount()
-    return 40 - 1 - Number(over?.props.height)
-  }
-  const isIn = async (component: 'Underlay' | 'AbovePrompt') => {
-    const props = component === 'Underlay' ? { columns: 150, rows: 40, isWorking: false, view: {} } : BAND
-    const ui = await $.ui.mount({ ...SURFACE, component, requestId: component, props } as never)
-    const found = await ui.find({ type: 'Text', text: /~\/code/ })
-    await ui.unmount()
-    return found !== undefined && found !== null
-  }
-  /** Tell whether the band over the prompt leaves an empty row, in the place of what the engine draws */
-  const hasEmptyRow = async () => {
-    const ui = await $.ui.mount({ ...SURFACE, component: 'AbovePrompt', requestId: 'AbovePrompt', props: BAND } as never)
-    const row = await ui.find({ type: 'Text' })
-    await ui.unmount()
-    return row?.text === ' '
-  }
-  const draw = async (columns: number) => {
-    const ui = await $.ui.mount({ ...SURFACE, component: 'StatusLine', requestId: 'line', props: { ...LINE, columns } } as never)
+  const draw = async () => {
+    const ui = await $.ui.mount({ ...SURFACE, component: 'StatusLine', requestId: 'line', props: { ...LINE, columns: 150 } } as never)
     await ui.unmount()
   }
-  const write = async (text: string) => {
-    const { change } = $.prompt as unknown as { change: (box: object) => Promise<unknown> }
-    await change({ text, cursor: text.length, origin: { kind: 'engine' } })
+  /** Give the place of the folder in the band over the prompt, or undefined when the band is left to the engine */
+  const folderPlace = async (props: object = {}) => {
+    const ui = await $.ui.mount({ ...SURFACE, component: 'AbovePrompt', requestId: 'AbovePrompt', props: { ...BAND, ...props } } as never)
+    const folder = await ui.find({ key: 'folder', text: /~\/code/ })
+    await ui.unmount()
+    return folder?.props
   }
-  return { isIn, rowsUnder, hasEmptyRow, draw, write }
+  return { draw, folderPlace }
 }
 
-test('the folder goes behind the interface once the cards are drawn, and hides while a menu is open', async ($, on) => {
-  const { isIn, hasEmptyRow, draw, write } = await folderPlaces($, on, VIEW)
-  expect(await isIn('Underlay')).toBe(false)
-  expect(await hasEmptyRow()).toBe(false)
-  await draw(150)
-  expect(await isIn('Underlay')).toBe(true)
-  expect(await isIn('AbovePrompt')).toBe(false)
-  expect(await hasEmptyRow()).toBe(true)
-  await write('/st')
-  expect(await isIn('Underlay')).toBe(false)
-  await write('hello')
-  expect(await isIn('Underlay')).toBe(true)
-})
-
-test('the folder of the original style goes right over the prompt too, whatever rows its figures take', async ($, on) => {
-  const { isIn, rowsUnder, hasEmptyRow, draw } = await folderPlaces($, on, { ...VIEW, style: 'original' })
-  await draw(150)
-  expect(await isIn('Underlay')).toBe(true)
-  expect(await hasEmptyRow()).toBe(true)
-  // The prompt box and the mode take four rows, and the figures two in a wide terminal
-  expect(await rowsUnder()).toBe(6)
-})
-
-test('the folder of the cards stays right over the prompt', async ($, on) => {
-  const { rowsUnder, draw } = await folderPlaces($, on, VIEW)
-  await draw(150)
-  expect(await rowsUnder()).toBe(8)
-})
+for (const style of ['cards', 'original'] as const)
+  test(`the folder goes at the right of the band over the prompt in the style ${style}, once the figures are drawn`, async ($, on) => {
+    const { draw, folderPlace } = await onScreen($, on, { ...VIEW, style })
+    expect(await folderPlace()).toBe(undefined)
+    await draw()
+    const place = await folderPlace()
+    expect([place?.justifyContent, place?.width]).toEqual(['flex-end', BAND.bodyColumns])
+    expect(await folderPlace({ hasSurvey: true })).toBe(undefined)
+  })
