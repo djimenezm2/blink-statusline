@@ -38,7 +38,7 @@ function withShortFolder(view: View, width: number, rowOf: (view: View) => Part[
 export function folderStrip(view: View, width: number): Part[] {
   const rowOf = ({ path, branch }: View): Part[] => {
     const name = branch ? [{ text: branch.name, color: ACCENT }, ...branchCounts(branch)] : [label('not in a git repo')]
-    return [plain(' '), strong(path), ...(branch === undefined ? [] : [label('  ·  '), ...name]), plain(' ')]
+    return [plain(' '), strong(path), ...(branch === undefined ? [] : [label(' │ '), ...name]), plain(' ')]
   }
   return onCard(rowOf(withShortFolder(view, width, rowOf)), LIGHT_CARD)
 }
