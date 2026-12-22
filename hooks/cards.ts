@@ -52,7 +52,7 @@ function modelRows({ model, effort, isFast, seconds, cost, percents: { context }
   const name = [{ text: model, color: ACCENT, isBold: true }, ...(effort ? [label(` ${effort}`)] : []), ...(isFast ? [label(' fast')] : [])]
   const used = context === undefined ? [label('—')] : [...cardBar(context, CONTEXT_LENGTH, 'lower', true, LIGHT_CARD), plain(' '), ...percentText(context)]
   const time = seconds < 60 ? `${seconds}s` : shortTime(seconds)
-  return spread([[...name, plain(' ')], [label('ctx '), ...used]], [label(`up ${time}`), label(`$${cost.toFixed(2)}`)])
+  return spread([[...name, plain(' ')], [label('ctx '), ...used]], [label(`${time} up`), label(`$${cost.toFixed(2)}`)])
 }
 
 /** Write both plan limits, or the only one with its reset below, or undefined when Claude Code sends none */

@@ -41,7 +41,7 @@ test('the cards are four rows as wide as each other, or nothing where they do no
 
 test('every figure is in the cards', async () => {
   const all = drawn(VIEW).join('\n')
-  for (const figure of ['Opus 5.6', 'high', 'up 2h10m', '31%', '$12.50', '40% ↻ 1h10m', '88% ↻ 4d12h', '41%', '53%', '19%', '49%'])
+  for (const figure of ['Opus 5.6', 'high', '2h10m up', '31%', '$12.50', '40% ↻ 1h10m', '88% ↻ 4d12h', '41%', '53%', '19%', '49%'])
     expect(all).toContain(figure)
 })
 
