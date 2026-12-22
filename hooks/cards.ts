@@ -1,32 +1,23 @@
 import { cardBar, CHART_LENGTH, chart, lowBar, percentText } from './bars'
 import { COMPANION_WIDTH } from './companion'
-import { ACCENT, branchCounts, limitTextWidth, shortTime, withShortFolder } from './layout'
-import { plain, widthOf } from './parts'
+import { limitTextWidth, shortTime } from './layout'
+import { ACCENT, label, LIGHT_CARD, onCard, plain, widthOf } from './parts'
 import type { Part } from './parts'
 import type { View } from '../types'
 
 /** A block of color with two rows of figures */
 type Card = [Part[], Part[]]
 
-const LIGHT_CARD = '#303030'
 const DARK_CARD = '#262626'
 const CONTEXT_LENGTH = 10
 const LIMIT_LENGTH = 12
 const SHORT_CHART_LENGTH = 10
-/** The columns of the prompt box that its text does not use, with one more for the cursor */
-const PROMPT_MARGIN = 4
 const LIMITS = [['5h', 'fiveHour'], ['7d', 'sevenDay']] as const
 
 /** How many rows the cards take, two of figures between two of padding */
-export const CARD_ROWS = 4
+const CARD_ROWS = 4
 
-const label = (text: string): Part => ({ text, color: '#8a8a8a' })
-const strong = (text: string): Part => ({ text, color: '#e4e4e4', isBold: true })
 const space = (columns: number): Part => plain(' '.repeat(Math.max(0, columns)))
-
-/** Paint some parts with the color of a card, except the ones that already have a color behind */
-const onCard = (parts: Part[], color: string): Part[] =>
-  parts.map(part => ({ ...part, backgroundColor: part.backgroundColor ?? color }))
 
 /** Paint two rows as a card as wide as its widest one, with a quarter of a row of padding above and below */
 function paint(rows: Card, color: string): Part[][] {
@@ -79,25 +70,6 @@ function machineRows({ percents, history }: View, chartLength: number): Card | u
     ]
   }) as Card
   return rows.some(row => row.length > 0) ? rows : undefined
-}
-
-/** Write the whole folder and the branch in one row, cut only when they do not fit in the given columns */
-export function folderStrip(view: View, width: number): Part[] {
-  const rowOf = ({ folder, branch }: View): Part[] => {
-    const name = branch ? [{ text: branch.name, color: ACCENT }, ...branchCounts(branch)] : [label('not in a git repo')]
-    return [plain(' '), strong(folder), ...(branch === undefined ? [] : [label('  ·  '), ...name]), plain(' ')]
-  }
-  return onCard(rowOf(withShortFolder({ ...view, folder: view.path }, width, rowOf)), LIGHT_CARD)
-}
-
-/**
- * Tell whether the row over the prompt is free, with the prompt box in a single row and no menu over it
- *
- * The menus open while a command that starts with / or a name after @ is being written
- */
-export function isFolderRowFree(draft: string, cursor: number, columns: number): boolean {
-  const hasMenu = draft.startsWith('/') || /(^|\s)@\S*$/.test(draft.slice(0, cursor))
-  return !hasMenu && !draft.includes('\n') && widthOf([plain(draft)]) < columns - PROMPT_MARGIN
 }
 
 /** Place blocks with the same number of rows side by side */

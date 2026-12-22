@@ -1,23 +1,22 @@
 import { expect, test } from 'claude-code/testing'
 
-import { bar, cardBar, lowBar, stackedBar, uprightBar } from './bars'
+import { bar, cardBar, lowBar, stackedBar } from './bars'
 import { figureRow, FRAME_MS, FRAMES, ROWS, textRow } from './greeting'
 import { layout, shortTime } from './layout'
 import { busyBetween, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings } from './machine'
 import { createFollower, slide } from './motion'
 import { joined, widthOf } from './parts'
 import type { Part } from './parts'
-import { folderName, modelName, parseGit, savedEffort, shortPath } from './session'
+import { modelName, parseGit, savedEffort, shortPath } from './session'
 import { createReader } from './sources'
 import type { Percents, View } from '../types'
 
 const PERCENTS = { context: 42, fiveHour: 61, sevenDay: 80, ram: 23, swap: 0, cpu: 45, disk: 49 }
 const VIEW: View = {
   style: 'original', hasCompanion: true,
-  model: 'Opus 5.6', effort: 'high', isFast: false, isStill: false, folder: 'app', path: '~/dev/app', seconds: 7800, cost: 12.5,
+  model: 'Opus 5.6', effort: 'high', isFast: false, isStill: false, path: '~/dev/app', seconds: 7800, cost: 12.5,
   percents: PERCENTS, resets: { fiveHour: 7230, sevenDay: 400000 },
 }
-const BRANCH = { name: 'feature/a-rather-long-branch-name', staged: 1200, modified: 3, untracked: 27000 }
 const text = (row: Part[]) => row.map(part => part.text).join('')
 
 test('no row is wider than the terminal and no form has too many rows', async () => {
@@ -25,22 +24,21 @@ test('no row is wider than the terminal and no form has too many rows', async ()
   const limits: Percents[] = [PERCENTS, { ...none, sevenDay }, none]
   for (let width = 40; width <= 220; width += 12)
     for (const maxRows of [2, 3, 5])
-      for (const percents of limits)
-        for (const folder of ['app', 'a-project-with-a-rather-long-name-to-cut-somewhere/deep'])
-          for (const branch of [undefined, BRANCH]) {
-            const rows = layout({ ...VIEW, percents, folder, branch }, width, maxRows)
-            expect(rows.length <= maxRows).toBe(true)
-            if (width >= 64 || !branch) expect(Math.max(...rows.map(widthOf)) <= width).toBe(true)
-          }
+      for (const percents of limits) {
+        const rows = layout({ ...VIEW, percents }, width, maxRows)
+        expect(rows.length <= maxRows).toBe(true)
+        expect(Math.max(...rows.map(widthOf)) <= width).toBe(true)
+      }
 })
 
-test('a wide terminal gets two rows with aligned separators', async () => {
-  const rows = layout(VIEW, 200, 5).map(text)
+test('a wide terminal gets two rows with aligned separators, with the memory over the processor and without the folder', async () => {
+  const rows = layout(VIEW, 102, 5).map(text)
   const places = rows.map(row => row.split('│').slice(0, -1).map(cell => widthOf([{ text: cell }])))
   expect(rows.length).toBe(2)
   expect(places[0]).toEqual(places[1])
-  expect(rows[0]).toMatch(/2h10m .*📁 app$/)
-  expect(rows[1]).toContain('$12.50')
+  expect(rows[0]).toMatch(/2h10m .*ram . 23%  swap . 0% *$/)
+  expect(rows[1]).toMatch(/\$12\.50 .*cpu . 45%  disk . 49% *$/)
+  expect(rows.join('')).not.toContain('app')
 })
 
 test('figures Claude Code does not have yet are left out', async () => {
@@ -67,8 +65,7 @@ test('every lying bar is as long as its percentage, to the nearest half cell', a
 test('every upright bar is as tall as its percentage, to the nearest step', async () => {
   const heights = ' ▁▂▃▄▅▆▇█'
   for (let percent = 0; percent <= 100; percent += 1)
-    for (const [draw, steps] of [[uprightBar, 8], [lowBar, 6]] as const)
-      expect(Math.abs(heights.indexOf(text(draw(percent))) - (percent / 100) * steps) <= 0.5 + 1e-9).toBe(true)
+    expect(Math.abs(heights.indexOf(text(lowBar(percent))) - (percent / 100) * 6) <= 0.5 + 1e-9).toBe(true)
   expect([0, 1, 50, 100].map(percent => text(stackedBar(percent))).join('')).toBe('▁▁▃▆')
 })
 
@@ -113,8 +110,6 @@ test('the branch, the model and the folder are written for a person', async () =
   expect(parseGit('## No commits yet on main\n')?.name).toBe('main')
   expect(parseGit('')).toBe(undefined)
   expect(['claude-opus-5-6', 'claude-haiku-5-5-20260801', 'claude-opus-5-6[1m]', 'other'].map(modelName)).toEqual(['Opus 5.6', 'Haiku 5.5', 'Opus 5.6', 'other'])
-  expect(folderName('C:\\work\\app\\src', 'C:\\work\\app')).toBe('app/src')
-  expect(folderName('/', '/')).toBe('/')
   expect(shortPath('/home/ana/dev/app/src', '/home/ana')).toBe('~/dev/app/src')
   expect(shortPath('C:\\Users\\Ana\\app', 'C:\\Users\\Ana')).toBe('~/app')
   expect([['/home/ana', '/home/ana'], ['/home/anabel/x', '/home/ana'], ['/srv/x', undefined], ['/', '/root']].map(([cwd, home]) => shortPath(cwd!, home))).toEqual(['~', '/home/anabel/x', '/srv/x', '/'])
@@ -176,7 +171,7 @@ test('the open command is read by whole readings, however its text is cut', asyn
 })
 
 test('a row keeps its text when its pieces are joined', async () => {
-  for (const row of layout({ ...VIEW, branch: BRANCH }, 156, 5)) {
+  for (const row of layout(VIEW, 156, 5)) {
     expect(text(joined(row))).toBe(text(row))
     expect(joined(row).length < row.length).toBe(true)
   }
@@ -188,7 +183,7 @@ function fakeEngine(state: { model: string; cwd: string; git: () => Promise<{ st
     session: {
       info: async () => ({ platform: 'linux' }),
       usage: async () => ({ rateLimits: [], startedAt: 0, context: { percent: 10 } }),
-      id: async () => 'one', model: async () => state.model, cwd: async () => state.cwd, root: async () => state.cwd,
+      id: async () => 'one', model: async () => state.model, cwd: async () => state.cwd,
     },
     clock: { now: async () => 1000 },
     env: { get: async () => undefined },
@@ -248,18 +243,6 @@ test('a folder Git cannot read is not taken for one outside a repository', async
   }
   expect(await branchAfter('fatal: not a git repository (or any of the parent directories): .git')).toBe(null)
   expect(await branchAfter("fatal: detected dubious ownership in repository at '/a'")).toBe(undefined)
-})
-
-test('a folder that does not fit takes a first row of its own and the bars keep their length', async () => {
-  const forms = new Set<number>()
-  for (let length = 5; length <= 90; length += 5) {
-    const view = { ...VIEW, branch: BRANCH, folder: 'a'.repeat(length) }
-    const rows = layout(view, 150, 5).map(text)
-    forms.add(rows.length)
-    expect(rows.slice(-2).map(row => row.split('▆').length - 1)).toEqual([12, 28])
-    expect(rows[0]!).toContain(view.folder)
-  }
-  expect([...forms]).toEqual([2, 3])
 })
 
 test('the greeting writes the installed version letter by letter after the title', async () => {

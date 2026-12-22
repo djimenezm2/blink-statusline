@@ -51,7 +51,7 @@ test('nothing is saved when the choices in use cannot be read', async ($, on) =>
 })
 
 const VIEW: View = {
-  model: 'Opus 5.6', isFast: false, isStill: false, folder: 'code', path: '~/code', branch: null, seconds: 480, cost: 0.53,
+  model: 'Opus 5.6', isFast: false, isStill: false, path: '~/code', branch: null, seconds: 480, cost: 0.53,
   resets: {}, percents: { context: 31 }, style: 'cards', hasCompanion: true,
 }
 const SURFACE = { plugin: 'statusline', surface: 'terminal', viewport: { columns: 150, rows: 40, isFullscreen: true } } as const
@@ -66,6 +66,14 @@ async function folderPlaces($: Parameters<TestBody>[0], on: Parameters<TestBody>
     const { Text } = engine.ui.resolve(e)
     return <Text>nothing</Text>
   })
+  /** Count the rows from the folder behind the interface to the end of the window */
+  const rowsUnder = async () => {
+    const props = { columns: 150, rows: 40, isWorking: false, view: {} }
+    const ui = await $.ui.mount({ ...SURFACE, component: 'Underlay', requestId: 'Underlay', props } as never)
+    const over = await ui.find({ key: 'over' })
+    await ui.unmount()
+    return 40 - 1 - Number(over?.props.height)
+  }
   const isIn = async (component: 'Underlay' | 'AbovePrompt') => {
     const props = component === 'Underlay' ? { columns: 150, rows: 40, isWorking: false, view: {} } : BAND
     const ui = await $.ui.mount({ ...SURFACE, component, requestId: component, props } as never)
@@ -88,7 +96,7 @@ async function folderPlaces($: Parameters<TestBody>[0], on: Parameters<TestBody>
     const { change } = $.prompt as unknown as { change: (box: object) => Promise<unknown> }
     await change({ text, cursor: text.length, origin: { kind: 'engine' } })
   }
-  return { isIn, hasEmptyRow, draw, write }
+  return { isIn, rowsUnder, hasEmptyRow, draw, write }
 }
 
 test('the folder goes behind the interface once the cards are drawn, and hides while a menu is open', async ($, on) => {
@@ -103,4 +111,19 @@ test('the folder goes behind the interface once the cards are drawn, and hides w
   expect(await isIn('Underlay')).toBe(false)
   await write('hello')
   expect(await isIn('Underlay')).toBe(true)
+})
+
+test('the folder of the original style goes right over the prompt too, whatever rows its figures take', async ($, on) => {
+  const { isIn, rowsUnder, hasEmptyRow, draw } = await folderPlaces($, on, { ...VIEW, style: 'original' })
+  await draw(150)
+  expect(await isIn('Underlay')).toBe(true)
+  expect(await hasEmptyRow()).toBe(true)
+  // The prompt box and the mode take four rows, and the figures two in a wide terminal
+  expect(await rowsUnder()).toBe(6)
+})
+
+test('the folder of the cards stays right over the prompt', async ($, on) => {
+  const { rowsUnder, draw } = await folderPlaces($, on, VIEW)
+  await draw(150)
+  expect(await rowsUnder()).toBe(8)
 })

@@ -20,14 +20,6 @@ export function modelName(id: string): string {
   return found ? `${found[1]![0]!.toUpperCase()}${found[1]!.slice(1)} ${found[2]!.replace('-', '.')}` : id
 }
 
-/** Write the project name plus the subfolder when the session moved into one, without codes that change the terminal */
-export function folderName(current: string, project: string): string {
-  const [cwd, root] = [current, project].map(path => path.replaceAll('\\', '/'))
-  const last = (path: string) => path.split('/').filter(Boolean).at(-1) ?? '/'
-  const name = root && cwd!.startsWith(`${root}/`) ? `${last(root)}/${cwd!.slice(root.length + 1)}` : last(cwd!)
-  return name.replace(/\p{Cc}/gu, '')
-}
-
 /** Write a whole folder with ~ in the place of the home of the person, without codes that change the terminal */
 export function shortPath(current: string, home: string | undefined): string {
   const [cwd, start] = [current, home ?? ''].map(path => path.replaceAll('\\', '/').replace(/(.)\/$/, '$1'))
