@@ -5,7 +5,6 @@ import { companion, COMPANION_WIDTH, POSES } from './companion'
 import type { Pose } from './companion'
 import { CREATURES } from './creatures'
 import { createCompanion } from './motion'
-import { paceOf } from './pace'
 import { widthOf } from './parts'
 import type { Part } from './parts'
 import { askedOf, STYLES } from './styles'
@@ -74,15 +73,18 @@ test('a long folder takes the first row and is cut only when it does not fit the
   expect(drawn(LONG, 60)[0]).toMatch(/^…/)
 })
 
-test('the pace tells where the use should be and when it runs out before the limit starts over', async () => {
-  expect(paceOf(88, 388800, 604800)).toEqual({ expected: 36, runsOutIn: 29454 })
-  expect(paceOf(20, 9000, 18000)).toEqual({ expected: 50 })
-  // The first minutes of a limit say nothing about its pace
-  expect(paceOf(3, 17900, 18000).runsOutIn).toBe(undefined)
-  expect(paceOf(100, 9000, 18000).runsOutIn).toBe(0)
-  expect(drawn(VIEW, 160).join('\n')).toContain('out in ~8h')
-  expect(drawn(VIEW, 160).join('\n')).toContain('↻ 1h10m')
-  expect(drawn(VIEW, 160).join('\n')).not.toContain('┃')
+test('a plan limit shows when it starts over and nothing else', async () => {
+  const all = drawn(VIEW, 160).join('\n')
+  expect(all).toContain('88%  ↻ 4d12h')
+  expect(all).toContain('40%  ↻ 1h10m')
+  expect(all).not.toContain('out in')
+})
+
+test('a folder outside a repository says so, and says nothing until that is known', async () => {
+  for (const view of [VIEW, LONG]) {
+    expect(drawn({ ...view, branch: null }, 160).join('\n')).toContain('no repo')
+    expect(drawn({ ...view, branch: undefined }, 160).join('\n')).not.toContain('no repo')
+  }
 })
 
 test('every creature has every pose in two rows of the same width', async () => {

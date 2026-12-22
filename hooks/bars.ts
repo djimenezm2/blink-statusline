@@ -15,7 +15,7 @@ export const YELLOW = YELLOW_LEVEL.color
 const HEIGHTS = ' ▁▂▃▄▅▆▇█'
 
 /** Give the level of a percentage, green under 70, yellow from 70 and red from 90 */
-export function levelOf(percent: number): Level {
+function levelOf(percent: number): Level {
   const whole = Math.round(percent)
   return whole >= 90 ? RED_LEVEL : whole >= 70 ? YELLOW_LEVEL : GREEN_LEVEL
 }
@@ -28,7 +28,8 @@ function stepsInUse(percent: number, steps: number): number {
 }
 
 /** Draw a bar of the given length, where the tip is the last cell in use and there is none at 0% nor at 100% */
-export function bar(percent: number, length: number, free = FREE, { color, tip } = levelOf(percent)): Part[] {
+export function bar(percent: number, length: number, free = FREE): Part[] {
+  const { color, tip } = levelOf(percent)
   const used = stepsInUse(percent, length)
   const tips = percent > 0 && percent < 100 ? 1 : 0
   return [

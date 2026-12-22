@@ -1,6 +1,5 @@
-import { bar, chart, levelOf, percentText, uprightBar } from './bars'
+import { bar, chart, percentText, uprightBar } from './bars'
 import { ACCENT, branchCounts, layout, shortTime, withShortFolder } from './layout'
-import { paceOf } from './pace'
 import { plain, widthOf } from './parts'
 import type { Part } from './parts'
 import type { View } from '../types'
@@ -20,7 +19,7 @@ const SIZES: Size[] = [
 const LIGHT_CARD = '#303030'
 const DARK_CARD = '#262626'
 const FREE = '#585858'
-const LIMITS = [['5h', 'fiveHour', 5 * 3600], ['7d', 'sevenDay', 7 * 86400]] as const
+const LIMITS = [['5h', 'fiveHour'], ['7d', 'sevenDay']] as const
 
 /** The widest card a folder can have in a terminal where the other cards had to shrink */
 const LONGEST_FOLDER_CARD = 30
@@ -43,19 +42,11 @@ function spread(left: Card, right: Card): Card {
   return left.map((row, i) => [...row, space(leftWidth! - widthOf(row) + 2 + rightWidth! - widthOf(right[i]!)), ...right[i]!]) as Card
 }
 
-/** Write the time that is left at this pace with its largest unit, as ~2d, ~8h or ~54m */
-function roughTime(seconds: number): string {
-  const minutes = Math.floor(seconds / 60)
-  if (minutes >= 1440) return `~${Math.floor(minutes / 1440)}d`
-  return minutes >= 60 ? `~${Math.floor(minutes / 60)}h` : `~${minutes}m`
-}
-
 /** Leave a space after a drawing, and nothing in the place of an empty one */
 const withSpace = (parts: Part[]): Part[] => (parts.length === 0 ? [] : [...parts, plain(' ')])
 
 /** Draw a bar for a card, or nothing when it has no length */
-const cardBar = (percent: number, length: number, level = levelOf(percent)): Part[] =>
-  length === 0 ? [] : withSpace(bar(percent, length, FREE, level))
+const cardBar = (percent: number, length: number): Part[] => (length === 0 ? [] : withSpace(bar(percent, length, FREE)))
 
 function modelRows({ model, effort, isFast, seconds, cost, percents: { context } }: View, size: Size): Card {
   const drawn = context === undefined ? [label('—')] : [...cardBar(context, size.context), ...percentText(context)]
@@ -66,23 +57,12 @@ function modelRows({ model, effort, isFast, seconds, cost, percents: { context }
   )
 }
 
-/** Write a plan limit with its pace, and when it runs out if that comes before it starts over */
-function limitRow({ percents, resets }: View, [name, key, whole]: (typeof LIMITS)[number], length: number): Part[] {
-  const percent = percents[key]
+/** Write a plan limit with the time left until it starts over */
+function limitRow({ percents, resets }: View, [name, key]: (typeof LIMITS)[number], length: number): Part[] {
+  const [percent, left] = [percents[key], resets[key]]
   if (percent === undefined) return []
-  const left = resets[key]
-  if (left === undefined) return [label(`${name} `), ...cardBar(percent, length), ...percentText(percent)]
-
-  const { expected, runsOutIn } = paceOf(percent, left, whole)
-  // A limit that runs out early is yellow, and red when its use is far ahead of its time
-  const level = levelOf(runsOutIn === undefined ? percent : Math.max(percent, percent > expected + 10 ? 90 : 70))
-  const end = runsOutIn === undefined ? label(`↻ ${shortTime(left)}`) : { text: `out in ${roughTime(runsOutIn)}`, color: level.color }
-  return [
-    label(`${name} `),
-    ...cardBar(percent, length, level),
-    { text: `${Math.round(percent)}%`.padEnd(5), color: level.color, isBold: true },
-    end,
-  ]
+  const reset = left === undefined ? [] : [label(` ↻ ${shortTime(left)}`)]
+  return [label(`${name} `), ...cardBar(percent, length), ...percentText(percent), ...reset]
 }
 
 /** Write the plan limits Claude Code sends, or undefined when it sends none */
@@ -105,11 +85,15 @@ function machineRows({ percents, history }: View, { hasCharts }: Size): Card | u
   return rows.some(row => row.length > 0) ? rows : undefined
 }
 
-const branchOf = ({ branch }: View): Part[] => (branch ? [{ text: branch.name, color: ACCENT }, ...branchCounts(branch)] : [])
+/** Write the branch, or that there is no repository, or nothing while neither is known */
+function branchOf({ branch }: View): Part[] {
+  if (branch) return [{ text: branch.name, color: ACCENT }, ...branchCounts(branch)]
+  return branch === null ? [label('no repo')] : []
+}
 
 /** Write the folder and the branch in one row */
 function pathRow(view: View): Part[] {
-  return [{ text: view.folder, isBold: true }, ...(view.branch ? [label(' · '), ...branchOf(view)] : [])]
+  return [{ text: view.folder, isBold: true }, ...(view.branch === undefined ? [] : [label(' · '), ...branchOf(view)])]
 }
 
 const beside = (blocks: Card[]): Part[][] =>

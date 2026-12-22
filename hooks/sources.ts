@@ -156,7 +156,7 @@ export async function createReader($: EngineInterface) {
     if (platform !== 'windows') apart('disk', 30, async () => (disk = await readDisk($, platform)))
     // The choices can change in another session
     apart('choices', 3, async () => (choices = choicesFrom(await $.store.get('choices'))))
-    apart('branch', 5, async () => (branch = await readBranch($)))
+    apart('branch', 5, async () => (branch = (await readBranch($)) ?? null))
     apart('settings', 5, async () => {
       const read = await readSettings($)
       // A level chosen after the last message counts from now on

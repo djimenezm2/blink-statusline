@@ -188,6 +188,16 @@ test('the branch of a folder is not shown beside another folder', async () => {
   expect((await reader.read()).branch).toBe(undefined)
 })
 
+test('a folder outside a repository is told apart from one not read yet', async () => {
+  let answer = (_: { stdout: string }) => {}
+  const git = () => new Promise<{ stdout: string }>(resolve => (answer = resolve))
+  const reader = await createReader(fakeEngine({ model: 'claude-opus-5-6', cwd: '/a', git }))
+  expect((await reader.read()).branch).toBe(undefined)
+  answer({ stdout: '' })
+  await reader.read()
+  expect((await reader.read()).branch).toBe(null)
+})
+
 test('a folder that does not fit takes a first row of its own and the bars keep their length', async () => {
   const forms = new Set<number>()
   for (let length = 5; length <= 90; length += 5) {
