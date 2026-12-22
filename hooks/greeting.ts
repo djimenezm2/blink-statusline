@@ -4,7 +4,7 @@ import type { Part } from './parts'
 
 const PIXEL_ROWS = 10
 const FIGURE_COLUMNS = 17
-/** The text starts one row below the top so it sits in the middle of the figure */
+/** How many rows below the top the text starts, which centers it on the figure */
 const TEXT_TOP = 1
 
 const TEXTS = ['Status Line', 'by David Jimenez', 'github.com/djimenezm2']

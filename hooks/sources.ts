@@ -12,17 +12,20 @@ type Settings = Pick<View, 'effort' | 'isFast'>
 
 let ticks: Ticks | undefined
 
-/** Drop the seconds of a time that is shown in minutes, so the status line is drawn again only when it changes */
+/** Drop the seconds of a time that is shown in minutes */
 const wholeMinutes = (seconds: number) => (seconds < 60 ? Math.floor(seconds) : Math.floor(seconds / 60) * 60)
+
+/** Find a plan limit by its kind, or undefined when Claude Code does not send it */
+const limitOf = (usage: Awaited<ReturnType<EngineInterface['session']['usage']>>, kind: string) =>
+  usage.rateLimits.find(one => one.kind === kind)
 
 /** Read the figures Claude Code already has about the session */
 async function readSession($: EngineInterface) {
   const [usage, id, cwd, root, now] = await Promise.all([
     $.session.usage(), $.session.model(), $.session.cwd(), $.session.root(), $.clock.now(),
   ])
-  const limit = (kind: string) => usage.rateLimits.find(one => one.kind === kind)
   const left = (kind: string) => {
-    const resetsAt = limit(kind)?.resetsAt
+    const resetsAt = limitOf(usage, kind)?.resetsAt
     return resetsAt ? wholeMinutes((Date.parse(resetsAt) - now) / 1000) : undefined
   }
   return {
@@ -32,8 +35,8 @@ async function readSession($: EngineInterface) {
     cost: usage.cost?.usd ?? 0,
     percents: {
       context: usage.context.percent,
-      fiveHour: limit('five_hour')?.percentUsed,
-      sevenDay: limit('seven_day')?.percentUsed,
+      fiveHour: limitOf(usage, 'five_hour')?.percentUsed,
+      sevenDay: limitOf(usage, 'seven_day')?.percentUsed,
     },
     resets: { fiveHour: left('five_hour'), sevenDay: left('seven_day') },
   }
@@ -96,23 +99,22 @@ async function saveUsage($: EngineInterface, folder: string): Promise<void> {
   const [usage, session, model, now] = await Promise.all([
     $.session.usage(), $.session.id(), $.session.model(), $.clock.now(),
   ])
-  const limit = (kind: string) => usage.rateLimits.find(one => one.kind === kind)
   const whole = (value: number | undefined) => (value === undefined ? '' : String(Math.round(value)))
-  const resetsAt = limit('seven_day')?.resetsAt
+  const resetsAt = limitOf(usage, 'seven_day')?.resetsAt
   const text = JSON.stringify({
-    five_hour_pct: whole(limit('five_hour')?.percentUsed),
-    seven_day_pct: whole(limit('seven_day')?.percentUsed),
+    five_hour_pct: whole(limitOf(usage, 'five_hour')?.percentUsed),
+    seven_day_pct: whole(limitOf(usage, 'seven_day')?.percentUsed),
     seven_day_resets_at: resetsAt ? whole(Date.parse(resetsAt) / 1000) : '',
     model,
     session,
     written_at: Math.floor(now / 1000),
   })
-  // The file appears whole because it is written under another name first
+  // The file is written under another name and then renamed, so it always appears whole
   await $.fs.write(`${folder}/${session}.json.tmp`, `${text}\n`)
   await $.fs.rename(`${folder}/${session}.json.tmp`, `${folder}/${session}.json`)
 }
 
-/** Drop the percentages not known yet and round the rest to the whole ones on screen, so only visible changes are drawn */
+/** Drop the percentages not known yet and round the rest to the whole ones on screen */
 function wholePercents(percents: { [key in keyof Percents]: number | undefined }): Percents {
   const known = Object.entries(percents).filter(([, percent]) => percent !== undefined)
   return Object.fromEntries(known.map(([key, percent]) => [key, Math.round(percent!)]))
@@ -128,6 +130,7 @@ export async function createReader($: EngineInterface) {
   const [{ platform }, usageFolder] = await Promise.all([$.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR')])
   const running = new Set<string>()
   let calls = 0
+  let last: { model: string; folder: string } | undefined
   let effortInUse: string | undefined
   let settings: Settings = { isFast: false }
   let branch: View['branch']
@@ -158,12 +161,15 @@ export async function createReader($: EngineInterface) {
   }
 
   return {
-    /** Keep the effort the last message was sent with */
-    noteEffort: (effort: string) => (effortInUse = effort),
+    /** Keep the effort of the last message, or undefined when its model has none */
+    noteEffort: (effort: string | undefined) => (effortInUse = effort),
     async read(): Promise<View> {
       startSlowReadings()
       calls += 1
       const session = await readSession($)
+      if (last && session.model !== last.model) effortInUse = undefined
+      if (last && session.folder !== last.folder) branch = undefined
+      last = session
       return {
         ...session,
         ...settings,

@@ -73,7 +73,7 @@ claude plugin update statusline@claude-code-statusline
 | 📁, 🌿 | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
 | ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
 
-Colors are green under 70%, yellow from 70% and red from 90%. In a narrow terminal the bars get shorter, then the figures move to more rows, and the last to go are the machine figures.
+Colors are green under 70%, yellow from 70% and red from 90%. In a narrow terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
 `/hello` plays the greeting again with another creature, and `/hello 1` to `/hello 4` choose one. The greeting is not played when `prefersReducedMotion` is on in the settings.
 
@@ -98,7 +98,7 @@ claude plugin test .
 node scripts/check-machine.mjs      # read this computer once, with Node 24
 ```
 
-Changes go in a branch and a pull request, which runs the checks on Linux, macOS and Windows. Commits on `main` follow [Conventional Commits](https://www.conventionalcommits.org), and [release-please](https://github.com/googleapis/release-please) opens a pull request with the next version. Merging that pull request publishes the release, and installed copies update only when the version changes.
+Changes go in a branch and a pull request, which runs the checks on Linux, macOS and Windows. Commits on `main` follow [Conventional Commits](https://www.conventionalcommits.org), and [release-please](https://github.com/googleapis/release-please) opens a pull request with the next version. That pull request only changes the version and the changelog, so it runs no checks. Merging it publishes the release, and installed copies update only when the version changes.
 
 ## License
 
