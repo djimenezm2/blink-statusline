@@ -221,3 +221,20 @@ test('every row of the mascot keeps its width in every frame of the greeting', a
   for (let frame = 0; frame < FRAMES; frame += 1)
     for (let row = 0; row < ROWS; row += 1) expect(widthOf(figureRow(frame, row))).toBe(17)
 })
+
+test('the usage file tells when each plan limit starts over, and leaves it empty without that limit', async () => {
+  const saved = async (rateLimits: object[]) => {
+    let written = ''
+    const engine = fakeEngine({ model: 'claude-opus-5-6', cwd: '/a', git: async () => ({ stdout: '' }) })
+    Object.assign(engine.env, { get: async (name: string) => (name === 'CLAUDE_STATUSLINE_USAGE_DIR' ? '/usage' : undefined) })
+    Object.assign(engine.session, { usage: async () => ({ rateLimits, startedAt: 0, context: { percent: 10 } }) })
+    Object.assign(engine.fs, { write: async (_: string, text: string) => void (written = text), rename: async () => {} })
+    const reader = await createReader(engine)
+    for (let i = 0; i < 5; i += 1) await reader.read()
+    return JSON.parse(written)
+  }
+  const sevenDay = { kind: 'seven_day', percentUsed: 80, resetsAt: '2026-12-27T08:00:00Z' }
+  const both = await saved([{ kind: 'five_hour', percentUsed: 55, resetsAt: '2026-12-22T20:30:00Z' }, sevenDay])
+  expect([both.five_hour_resets_at, both.seven_day_resets_at]).toEqual(['1797971400', '1798358400'])
+  expect((await saved([sevenDay])).five_hour_resets_at).toBe('')
+})

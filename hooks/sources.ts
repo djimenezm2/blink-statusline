@@ -94,19 +94,23 @@ async function readDisk($: EngineInterface, platform: string | undefined): Promi
 /**
  * Save the plan limits for other tools in one file per session of the given folder
  *
- *     {"five_hour_pct":"55","seven_day_pct":"80","seven_day_resets_at":"1798358400","model":"claude-opus-5-6",
- *      "session":"a92361c3","written_at":1797960772}
+ *     {"five_hour_pct":"55","five_hour_resets_at":"1797971400","seven_day_pct":"80",
+ *      "seven_day_resets_at":"1798358400","model":"claude-opus-5-6","session":"a92361c3","written_at":1797960772}
  */
 async function saveUsage($: EngineInterface, folder: string): Promise<void> {
   const [usage, session, model, now] = await Promise.all([
     $.session.usage(), $.session.id(), $.session.model(), $.clock.now(),
   ])
   const whole = (value: number | undefined) => (value === undefined ? '' : String(Math.round(value)))
-  const resetsAt = limitOf(usage, 'seven_day')?.resetsAt
+  const resetOf = (kind: string) => {
+    const resetsAt = limitOf(usage, kind)?.resetsAt
+    return resetsAt ? whole(Date.parse(resetsAt) / 1000) : ''
+  }
   const text = JSON.stringify({
     five_hour_pct: whole(limitOf(usage, 'five_hour')?.percentUsed),
+    five_hour_resets_at: resetOf('five_hour'),
     seven_day_pct: whole(limitOf(usage, 'seven_day')?.percentUsed),
-    seven_day_resets_at: resetsAt ? whole(Date.parse(resetsAt) / 1000) : '',
+    seven_day_resets_at: resetOf('seven_day'),
     model,
     session,
     written_at: Math.floor(now / 1000),
