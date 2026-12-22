@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/djimenezm2/claude-code-statusline/compare/v1.3.0...v1.3.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* part the folder and the branch with a line ([#13](https://github.com/djimenezm2/claude-code-statusline/issues/13)) ([b7787e9](https://github.com/djimenezm2/claude-code-statusline/commit/b7787e96e7bb46e162060a84f856b8d391f603c5))
+
 ## [1.3.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.2.0...v1.3.0) (2026-12-22)
 
 
