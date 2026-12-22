@@ -185,13 +185,15 @@ export const register: Register = on => {
     )
   })
 
-  // Without fullscreen or with reduced motion nothing can be drawn behind, so the folder takes a row of its own
+  // The band over the prompt leaves an empty row over the folder, and draws the folder too when it cannot go behind
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const view = await read($, figures)
     const isBehind = e.viewport?.isFullscreen === true && !isStill && !isMouseOff
-    if (!view || isBehind || !areInCards(view, size) || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+    if (!view || !areInCards(view, size) || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
     const { Box, Text } = $.ui.resolve(e)
-    return <Box>{draw(folderStrip(view, e.props.bodyColumns), Text)}</Box>
+    // An empty row sets the folder apart from the conversation, wherever the folder is drawn
+    if (isBehind) return <Box><Text> </Text></Box>
+    return <Box paddingTop={1}>{draw(folderStrip(view, e.props.bodyColumns), Text)}</Box>
   })
 
   on('ui.render', { component: 'StatusLine' }, async ($, e) => {
