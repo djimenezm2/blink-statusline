@@ -115,10 +115,10 @@ test('the companion has every pose in four rows of the same width, and stands in
   for (const pose of Object.keys(POSES) as Pose[])
     for (let frame = 0; frame < POSES[pose].frames; frame += 1)
       expect(companion(pose, frame).map(widthOf)).toEqual(Array(4).fill(COMPANION_WIDTH))
-  for (const pose of ['thinks', 'rests'] as const) {
-    const body = companion(pose, 0).map(row => text(row).slice(0, 8).trim() !== '')
-    expect(body).toEqual([false, true, true, false])
-  }
+  // The body has the same shape in every pose, whatever its colors and what it has beside
+  const outline = (pose: Pose) => companion(pose, 0).map(row => text(row).slice(0, 7))
+  expect(outline('rests').map(row => row.trim() !== '')).toEqual([false, true, true, false])
+  for (const pose of Object.keys(POSES) as Pose[]) expect(outline(pose)).toEqual(outline('rests'))
   expect(text(companion('works', 6)[0]!)).toContain('code')
   expect(text(companion('needsYou', 0)[1]!)).toContain('hey!')
 })

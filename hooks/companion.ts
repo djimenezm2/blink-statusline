@@ -25,10 +25,10 @@ const EYES_LEFT = '.MEMEMM.'
 const EYES_RIGHT = '.MMEMEM.'
 const BASE = '.MMMMMM.'
 const NOTHING = '........'
-/** The hands on an open computer seen from the side, first with the left one down and then the right one */
+/** The lower half of the body with its hands on an open computer seen from the side, first with the left one down and then the right one */
 const TYPING = [
-  ['.MMMMMM.M..K.', '.MMMMMMD...K.', '.DDDDDDoKKKK.'],
-  ['.MMMMMMD...K.', '.MMMMMM.M..K.', '.DDDDDDKoKKK.'],
+  ['.MMEMEM.M..K.', '.MMMMMMD...K.', '.......oKKKK.'],
+  ['.MMEMEMD...K.', '.MMMMMM.M..K.', '.......KoKKK.'],
 ]
 /** The computer and the key that a hand presses */
 const COMPUTER_COLORS = { K: '#8a8a8a', o: '#d0d0d0' }
@@ -63,7 +63,7 @@ function scene(pose: Pose, frame: number): { body: string[]; colors: Record<stri
     const letters = Math.floor(frame / 2) + 1
     const word = `${'code'.slice(0, letters)}${letters < 4 ? '▌' : ''}`
     return {
-      body: [NOTHING, LIGHT_ON, HEAD, `${EYES_RIGHT}...K.`, ...TYPING[frame % 2]!, NOTHING],
+      body: [NOTHING, NOTHING, LIGHT_ON, `${HEAD}...K.`, ...TYPING[frame % 2]!, NOTHING],
       colors: { ...COLORS, ...COMPUTER_COLORS },
       // The bubble goes one row higher to leave the place to the computer
       sign: bubble(word, '#7fd77f', '#3a3a3a').slice(1),
