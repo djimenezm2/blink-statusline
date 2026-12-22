@@ -7,7 +7,7 @@
 A status line that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles. Every computer starts with the cards, where Blink stays as a companion:
 
 ```
-~/code/my-app · main +2 ~5 ?1
+~/code/my-app │ main +2 ~5 ?1
 ────────────────────────────────────────────────────────────────────────────────────────────────────
   ▄▀▀▄   Opus 5.6 high   2h10m up   5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64% ↻ 2h43m   cpu ▃▄▄▅▄▃▄▄▅▄▄▃▄▄▄ 45%  swap ▁  8%
  ▀▀▀▀▀▀  ctx ▆▆▆▆▆▆▆▆▆▆ 36%  $12.50   7d ▆▆▆▆▆▆▆▆▆▆▆▆ 82% ↻ 4d15h   ram ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂ 24%  disk ▄ 48%
@@ -16,7 +16,7 @@ A status line that shows the model, the context, the plan limits, the cost, the 
 The original style keeps everything in rows with aligned columns:
 
 ```
-~/code/my-app · main +2 ~5 ?1
+~/code/my-app │ main +2 ~5 ?1
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 🤖 Opus 5.6 high           │ ⏳ 5h ▆▆▆▆▆▆▆▆▆▆▆▆ 64% ↻ 2h43m │ ⏱  2h10m  │ ram ▁ 24%  swap ▁ 8%
 🧠 ctx ▆▆▆▆▆▆▆▆▆▆▆▆ 36%    │ 📅 7d ▆▆▆▆▆▆▆▆▆▆▆▆ 82% ↻ 4d15h │ 💰 $12.50 │ cpu ▃ 45%  disk ▃ 48%
