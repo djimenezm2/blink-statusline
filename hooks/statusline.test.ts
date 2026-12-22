@@ -1,12 +1,14 @@
 import { expect, test } from 'claude-code/testing'
 
 import { bar, stackedBar, uprightBar } from './bars'
+import { FRAMES, textRow } from './greeting'
 import { layout } from './layout'
 import { busyBetween, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings } from './machine'
 import { slide } from './motion'
 import { joined, widthOf } from './parts'
 import type { Part } from './parts'
 import { folderName, modelName, parseGit, savedEffort } from './session'
+import { createReader } from './sources'
 import type { Percents, View } from '../types'
 
 const PERCENTS = { context: 42, fiveHour: 61, sevenDay: 80, ram: 23, swap: 0, cpu: 45, disk: 49 }
@@ -138,4 +140,63 @@ test('a row keeps its text when its pieces are joined', async () => {
     expect(text(joined(row))).toBe(text(row))
     expect(joined(row).length < row.length).toBe(true)
   }
+})
+
+/** Make a stand-in for Claude Code on Linux whose model, folder and Git answers the test can change */
+function fakeEngine(state: { model: string; cwd: string; git: () => Promise<{ stdout: string }> }) {
+  const engine = {
+    session: {
+      info: async () => ({ platform: 'linux' }),
+      usage: async () => ({ rateLimits: [], startedAt: 0, context: { percent: 10 } }),
+      id: async () => 'one', model: async () => state.model, cwd: async () => state.cwd, root: async () => state.cwd,
+    },
+    clock: { now: async () => 1000 },
+    env: { get: async () => undefined },
+    settings: { read: async () => ({}) },
+    fs: { read: async () => '' },
+    process: { run: (argv: string[]) => (argv[0] === 'git' ? state.git() : Promise.resolve({ stdout: '' })) },
+  }
+  return engine as unknown as Parameters<typeof createReader>[0]
+}
+
+test('the effort of a message is not kept for another model', async () => {
+  const state = { model: 'claude-opus-5-6', cwd: '/a', git: async () => ({ stdout: '' }) }
+  const reader = await createReader(fakeEngine(state))
+  await reader.read()
+  reader.noteEffort('high')
+  expect((await reader.read()).effort).toBe('high')
+  state.model = 'claude-haiku-5-5'
+  expect((await reader.read()).effort).toBe(undefined)
+  reader.noteEffort('high')
+  reader.noteEffort(undefined)
+  expect((await reader.read()).effort).toBe(undefined)
+})
+
+test('the branch of a folder is not shown beside another folder', async () => {
+  const state = { model: 'claude-opus-5-6', cwd: '/a', git: async () => ({ stdout: '## main\n' }) }
+  const reader = await createReader(fakeEngine(state))
+  await reader.read()
+  expect((await reader.read()).branch?.name).toBe('main')
+  state.cwd = '/b'
+  state.git = () => Promise.reject(new Error('timed out'))
+  expect((await reader.read()).branch).toBe(undefined)
+})
+
+test('a folder that does not fit takes a first row of its own and the bars keep their length', async () => {
+  const forms = new Set<number>()
+  for (let length = 5; length <= 90; length += 5) {
+    const view = { ...VIEW, branch: BRANCH, folder: 'a'.repeat(length) }
+    const rows = layout(view, 150, 5).map(text)
+    forms.add(rows.length)
+    expect(rows.slice(-2).map(row => row.split('▆').length - 1)).toEqual([12, 28])
+    expect(rows[0]!).toContain(view.folder)
+  }
+  expect([...forms]).toEqual([2, 3])
+})
+
+test('the greeting writes the installed version letter by letter after the title', async () => {
+  const title = (frame: number) => text(textRow(frame, 1, 0, '1.0.1'))
+  expect(title(FRAMES - 1)).toBe('Status Line v1.0.1')
+  expect([6, 7, 8, 9].map(title)).toEqual(['Stat▌', 'Status L▌', 'Status Line ▌', 'Status Line v1.0▌'])
+  expect(text(textRow(FRAMES - 1, 1, 0, ''))).toBe('Status Line')
 })

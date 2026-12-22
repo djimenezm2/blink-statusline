@@ -4,17 +4,20 @@ import type { Part } from './parts'
 
 const PIXEL_ROWS = 10
 const FIGURE_COLUMNS = 17
-/** The text starts one row below the top so it sits in the middle of the figure */
+/** How many rows below the top the text starts, which centers it on the figure */
 const TEXT_TOP = 1
 
-const TEXTS = ['Status Line', 'by David Jimenez', 'github.com/djimenezm2']
+const TITLE = 'Status Line'
+const TEXTS = [TITLE, 'by David Jimenez', 'github.com/djimenezm2']
+/** The letters a version usually adds to the title, as in " v1.0.1" */
+const VERSION_LETTERS = 7
 const COLUMNS = Math.max(...TEXTS.map(text => text.length))
 const SHINE_COLUMNS = 3
 
 const RISE_PIXELS_PER_FRAME = 2
 const RISE_FRAMES = PIXEL_ROWS / RISE_PIXELS_PER_FRAME
 const LETTERS_PER_FRAME = 4
-const TYPE_FRAMES = Math.ceil(TEXTS.join('').length / LETTERS_PER_FRAME)
+const TYPE_FRAMES = Math.ceil((TEXTS.join('').length + VERSION_LETTERS) / LETTERS_PER_FRAME)
 const SHINE_START = RISE_FRAMES + TYPE_FRAMES + 1
 const SHINE_COLUMNS_PER_FRAME = 3
 const SHINE_FRAMES = Math.ceil((COLUMNS + SHINE_COLUMNS) / SHINE_COLUMNS_PER_FRAME)
@@ -59,27 +62,28 @@ export function hasDivider(frame: number, row: number): boolean {
 }
 
 /**
- * Draw one row of the text in the colors of the terminal, written letter by letter and then crossed by a shine, over a
- * line of the color of the creature that draws itself
+ * Draw one row of the text in the colors of the terminal, with the version beside the title, written letter by letter and
+ * then crossed by a shine, over a line of the color of the creature that draws itself
  */
-export function textRow(frame: number, screenRow: number, chosen: number): Part[] {
+export function textRow(frame: number, screenRow: number, chosen: number, version: string): Part[] {
   const row = screenRow - TEXT_TOP
   if (row < 0) return []
   const { accent } = CREATURES[chosen]!
   const elapsed = Math.max(0, frame - RISE_FRAMES)
-  const text = TEXTS[row]
+  const texts = version ? [`${TITLE} v${version}`, ...TEXTS.slice(1)] : TEXTS
+  const text = texts[row]
   if (text === undefined) {
     return [{ text: '━'.repeat(Math.min(COLUMNS, Math.floor((elapsed * COLUMNS) / TYPE_FRAMES))), color: accent }]
   }
 
-  const written = elapsed * LETTERS_PER_FRAME - TEXTS.slice(0, row).join('').length
+  const written = elapsed * LETTERS_PER_FRAME - texts.slice(0, row).join('').length
   const isWriting = frame >= RISE_FRAMES && written >= 0 && written < text.length
   const shineAt = (frame - SHINE_START) * SHINE_COLUMNS_PER_FRAME - SHINE_COLUMNS
   const cells = [...text.slice(0, Math.max(0, written))].map((letter, x): Part => {
     const isShining = x >= shineAt && x < shineAt + SHINE_COLUMNS && frame >= SHINE_START
     return isShining
       ? { text: letter, color: accent, isBold: true }
-      : { text: letter, isBold: row === 0, isDim: row === TEXTS.length - 1 }
+      : { text: letter, isBold: row === 0 && x < TITLE.length, isDim: row === TEXTS.length - 1 || (row === 0 && x >= TITLE.length) }
   })
   return joined(isWriting ? [...cells, { text: '▌', color: accent }] : cells)
 }
