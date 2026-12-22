@@ -1,6 +1,6 @@
 {
   "name": "statusline",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "description": "A status line with the model, the context, the plan limits, the cost, the folder and the machine, with bars that move",
   "types": "./types/index.d.ts",
