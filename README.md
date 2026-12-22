@@ -98,7 +98,7 @@ claude plugin test .
 node scripts/check-machine.mjs      # read this computer once, with Node 24
 ```
 
-Changes go in a branch and a pull request, which runs the checks on Linux, macOS and Windows. Commits on `main` follow [Conventional Commits](https://www.conventionalcommits.org), and [release-please](https://github.com/googleapis/release-please) opens a pull request with the next version. Merging that pull request publishes the release, and installed copies update only when the version changes.
+Changes go in a branch and a pull request, which runs the checks on Linux, macOS and Windows. Commits on `main` follow [Conventional Commits](https://www.conventionalcommits.org), and [release-please](https://github.com/googleapis/release-please) opens a pull request with the next version. GitHub holds its checks until someone presses "Approve and run" there. Merging it publishes the release, and installed copies update only when the version changes.
 
 ## License
 
