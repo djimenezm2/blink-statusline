@@ -1,7 +1,7 @@
 import { bar, GREEN, percentText, stackedBar, uprightBar, YELLOW } from './bars'
 import { dim, plain, widthOf } from './parts'
 import type { Part } from './parts'
-import type { View } from '../types'
+import type { Branch, View } from '../types'
 
 /** The contents of one place of the status line */
 type Cell = Part[]
@@ -9,7 +9,7 @@ type Cell = Part[]
 /** Every cell of the status line, where a plan limit is absent when Claude Code does not send it */
 type Cells = ReturnType<typeof fixedCells> & ReturnType<typeof barCells>
 
-const ACCENT = '#afafff'
+export const ACCENT = '#afafff'
 const SEPARATOR = dim(' │ ')
 const DOT = dim(' · ')
 
@@ -64,6 +64,15 @@ function machineCell({ percents }: View, keys: readonly ('ram' | 'swap' | 'cpu' 
   return known.flatMap((figure, i) => (i === 0 ? figure : [plain(' '), ...figure]))
 }
 
+/** Write how many files are staged, modified and untracked */
+export function branchCounts({ staged, modified, untracked }: Branch): Part[] {
+  return [
+    { text: ` +${shortCount(staged)}`, color: GREEN },
+    { text: ` ~${shortCount(modified)}`, color: YELLOW },
+    dim(` ?${shortCount(untracked)}`),
+  ]
+}
+
 function folderCell({ folder, branch }: View): Cell {
   const cell: Cell = [plain('📁 '), { text: folder, isBold: true }]
   if (!branch) return cell
@@ -72,15 +81,13 @@ function folderCell({ folder, branch }: View): Cell {
     DOT,
     plain('🌿 '),
     { text: branch.name, color: ACCENT },
-    { text: ` +${shortCount(branch.staged)}`, color: GREEN },
-    { text: ` ~${shortCount(branch.modified)}`, color: YELLOW },
-    dim(` ?${shortCount(branch.untracked)}`),
+    ...branchCounts(branch),
   ]
 }
 
-/** Cut the start of a long folder and then the end of a long branch until their cell fits, only as much as needed */
-function withShortFolder(view: View, width: number): View {
-  const extra = (one: View) => Math.max(0, widthOf(folderCell(one)) - width)
+/** Cut the start of a long folder and then the end of a long branch until the row that shows them fits, only as much as needed */
+export function withShortFolder(view: View, width: number, rowOf: (view: View) => Part[] = folderCell): View {
+  const extra = (one: View) => Math.max(0, widthOf(rowOf(one)) - width)
   const folderRoom = Math.max(12, view.folder.length - extra(view))
   const folder = view.folder.length > folderRoom ? `…${view.folder.slice(1 - folderRoom)}` : view.folder
   const cut = { ...view, folder }

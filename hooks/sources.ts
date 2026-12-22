@@ -1,11 +1,13 @@
 import type { EngineInterface } from 'claude-code'
 
+import { CHART_LENGTH } from './bars'
 import {
   busyBetween, MACHINE_COMMANDS, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings,
 } from './machine'
 import type { Ticks } from './machine'
 import { folderName, modelName, parseGit, savedEffort } from './session'
-import type { Percents, View } from '../types'
+import { choicesFrom, DEFAULTS } from './styles'
+import type { Choices, Percents, View } from '../types'
 
 type Machine = Pick<Percents, 'ram' | 'swap' | 'cpu' | 'disk'>
 type Settings = Pick<View, 'effort' | 'isFast'>
@@ -128,6 +130,8 @@ function wholePercents(percents: { [key in keyof Percents]: number | undefined }
  */
 export async function createReader($: EngineInterface) {
   const [{ platform }, usageFolder] = await Promise.all([$.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR')])
+  const history: NonNullable<View['history']> = { cpu: [], ram: [] }
+  let choices = await $.store.get('choices').then(choicesFrom, () => DEFAULTS)
   const running = new Set<string>()
   let calls = 0
   let last: { model: string; folder: string } | undefined
@@ -150,6 +154,8 @@ export async function createReader($: EngineInterface) {
       apart('machine', 1, async () => (machine = await readMachine($)))
     }
     if (platform !== 'windows') apart('disk', 30, async () => (disk = await readDisk($, platform)))
+    // The choices can change in another session
+    apart('choices', 3, async () => (choices = choicesFrom(await $.store.get('choices'))))
     apart('branch', 5, async () => (branch = await readBranch($)))
     apart('settings', 5, async () => {
       const read = await readSettings($)
@@ -163,6 +169,12 @@ export async function createReader($: EngineInterface) {
   return {
     /** Keep the effort of the last message, or undefined when its model has none */
     noteEffort: (effort: string | undefined) => (effortInUse = effort),
+    choices: () => choices,
+    /** Save a choice for every session of the computer */
+    async choose(chosen: Partial<Choices>) {
+      choices = { ...choices, ...chosen }
+      await $.store.set('choices', choices)
+    },
     async read(): Promise<View> {
       startSlowReadings()
       calls += 1
@@ -170,12 +182,19 @@ export async function createReader($: EngineInterface) {
       if (last && session.model !== last.model) effortInUse = undefined
       if (last && session.folder !== last.folder) branch = undefined
       last = session
+      const percents = wholePercents({ ...session.percents, disk, ...machine })
+      for (const key of ['cpu', 'ram'] as const) {
+        const percent = percents[key]
+        if (percent !== undefined) history[key] = [...history[key], percent].slice(-CHART_LENGTH)
+      }
       return {
         ...session,
         ...settings,
+        ...choices,
+        history: { ...history },
         effort: effortInUse ?? settings.effort,
         branch,
-        percents: wholePercents({ ...session.percents, disk, ...machine }),
+        percents,
       }
     },
   }

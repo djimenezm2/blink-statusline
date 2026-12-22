@@ -1,5 +1,7 @@
+import { POSES } from './companion'
+import type { Pose } from './companion'
 import { FRAMES, FRAME_MS } from './greeting'
-import type { Frame, Percents, View } from '../types'
+import type { Companion, Frame, Percents, View } from '../types'
 
 /** Call a function again and again after the given milliseconds */
 export type Every = (ms: number, tick: () => void) => { cancel: () => void }
@@ -35,6 +37,29 @@ export function createGreeter(whenOver: () => void) {
         whenOver()
         show(null)
       })
+    },
+  }
+}
+
+/** Make the mover of the companion, which runs a timer only while its pose has more than one frame */
+export function createCompanion() {
+  let timer: { cancel: () => void } | undefined
+  let current: Pose | undefined
+  return {
+    take(pose: Pose, every: Every, show: (companion: Companion) => void) {
+      if (pose === current) return
+      current = pose
+      timer?.cancel()
+      timer = undefined
+      let frame = 0
+      show({ pose, frame })
+      const { frames, ms } = POSES[pose]
+      if (frames > 1) timer = every(ms, () => show({ pose, frame: (frame = (frame + 1) % frames) }))
+    },
+    /** Stop the timer, so the next pose starts again */
+    stop() {
+      timer?.cancel()
+      timer = current = undefined
     },
   }
 }

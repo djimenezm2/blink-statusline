@@ -13,6 +13,7 @@ import type { Percents, View } from '../types'
 
 const PERCENTS = { context: 42, fiveHour: 61, sevenDay: 80, ram: 23, swap: 0, cpu: 45, disk: 49 }
 const VIEW: View = {
+  style: 'original', hasCompanion: true,
   model: 'Opus 5.6', effort: 'high', isFast: false, folder: 'app', seconds: 7800, cost: 12.5,
   percents: PERCENTS, resets: { fiveHour: 7230, sevenDay: 400000 },
 }
@@ -157,6 +158,7 @@ function fakeEngine(state: { model: string; cwd: string; git: () => Promise<{ st
     clock: { now: async () => 1000 },
     env: { get: async () => undefined },
     settings: { read: async () => ({}) },
+    store: { get: async () => undefined },
     fs: { read: async () => '' },
     process: { run: (argv: string[]) => (argv[0] === 'git' ? state.git() : Promise.resolve({ stdout: '' })) },
   }
