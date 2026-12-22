@@ -40,18 +40,22 @@ function modelCell({ model, effort, isFast }: View): Cell {
 }
 
 /** Write a percentage with its bar, or a dash while it is not known */
-function barCell(icon: string, label: string, percent: number | undefined, length: number): Cell {
+function barCell(icon: string, label: string, percent: number | undefined, length: number, textWidth?: number): Cell {
   if (percent === undefined) return [plain(`${icon} `), dim(`${label} —`)]
   const drawn = length > 0 ? [...bar(percent, length), plain(' ')] : []
-  return [plain(`${icon} `), dim(`${label} `), ...drawn, ...percentText(percent)]
+  return [plain(`${icon} `), dim(`${label} `), ...drawn, ...percentText(percent, textWidth)]
 }
+
+/** Give the width of the longest percentage of the plan limits, so both are aligned without a wide space after them */
+export const limitTextWidth = ({ fiveHour, sevenDay }: View['percents']) =>
+  Math.max(...[fiveHour, sevenDay].map(percent => (percent === undefined ? 0 : `${Math.round(percent)}%`.length)))
 
 function limitCells({ percents, resets }: View, length: number): Cell[] {
   const limits = [['⏳', '5h', 'fiveHour'], ['📅', '7d', 'sevenDay']] as const
   return limits.filter(([, , key]) => percents[key] !== undefined).map(([icon, label, key]) => {
     const left = resets[key]
     const reset = left === undefined ? [] : [dim(` ↻ ${shortTime(left).padEnd(5)}`)]
-    return [...barCell(icon, label, percents[key], length), ...reset]
+    return [...barCell(icon, label, percents[key], length, limitTextWidth(percents)), ...reset]
   })
 }
 

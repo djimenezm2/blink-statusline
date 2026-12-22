@@ -1,3 +1,4 @@
+import { COLORS } from './mascot'
 import { plain } from './parts'
 import type { Part } from './parts'
 
@@ -7,8 +8,8 @@ export type Pose = 'works' | 'thinks' | 'needsYou' | 'rests'
 /** The frames of each pose and the milliseconds each one lasts */
 export const POSES: Record<Pose, { frames: number; ms: number }> = {
   works: { frames: 4, ms: 450 },
-  thinks: { frames: 4, ms: 450 },
-  needsYou: { frames: 2, ms: 900 },
+  thinks: { frames: 8, ms: 450 },
+  needsYou: { frames: 4, ms: 450 },
   rests: { frames: 1, ms: 0 },
 }
 
@@ -16,36 +17,24 @@ const BODY_WIDTH = 8
 const SIGN_WIDTH = 9
 export const COMPANION_WIDTH = BODY_WIDTH + SIGN_WIDTH
 
-/** A small creature seen from the front, where E is an eye and each other letter is a pixel of its color */
-type Body = { colors: Record<string, string>; asleep: string; rows: [string, string, string, string] }
-
-/** The small bodies, in the same order as the creatures of the greeting */
-const BODIES: Body[] = [
-  // ghost
-  { colors: { W: '#eeeeee', E: '#262626' }, asleep: '#a8a8a8', rows: ['.WWWWWW.', '.WEWWEW.', '.WWWWWW.', '.W.WW.W.'] },
-  // axolotl
-  {
-    colors: { W: '#ffafd7', R: '#ff5f87', E: '#262626' }, asleep: '#d75f87',
-    rows: ['R.WWWW.R', 'RWEWWEWR', 'R.WWWW.R', '..W..W..'],
-  },
-  // cat
-  { colors: { W: '#ffaf5f', L: '#ffffd7', E: '#262626' }, asleep: '#af5f00', rows: ['W.WWWW.W', 'WWEWWEWW', 'WWWLLWWW', '.WWWWWW.'] },
-  // penguin
-  {
-    colors: { W: '#5f87d7', L: '#ffffff', Y: '#ffaf00', E: '#262626' }, asleep: '#afafd7',
-    rows: ['.WWWWWW.', '.WELLEW.', '.WLYYLW.', '.WLLLLW.'],
-  },
-]
-
+const CURSOR_ON = '...YY...'
+const CURSOR_OFF = '...yy...'
+const HEAD = '..LLLM..'
+const EYES = '.MEMMEM.'
+const EYES_LEFT = '.MEMEMM.'
+const EYES_RIGHT = '.MMEMEM.'
+const CHEEKS = '.CMMMMC.'
 /** The back of the computer, which covers the lower half of the body */
-const COMPUTER = { colors: { K: '#8a8a8a', k: '#5f5f5f', o: '#d0d0d0' }, rows: ['.KKKKKK.', 'kKKooKKk'] }
+const COMPUTER = ['.KKKKKK.', 'kKKooKKk']
+const COMPUTER_COLORS = { K: '#8a8a8a', k: '#5f5f5f', o: '#d0d0d0' }
+const ASLEEP_COLORS = { L: COLORS.D!, M: COLORS.D!, E: COLORS.M!, C: '#af7f7f' }
 
 /** Draw rows of pixels in half as many rows of text, two pixels in each character */
-function pixels(rows: string[], colors: Record<string, string>): Part[][] {
+export function pixels(rows: string[], colors: Record<string, string>): Part[][] {
   return Array.from({ length: rows.length / 2 }, (_, y) =>
-    [...rows[2 * y]!].map((letter, x) => {
+    [...rows[2 * y]!].map((letter, x): Part => {
       const [top, bottom] = [colors[letter], colors[rows[2 * y + 1]![x]!]]
-      if (top) return { text: '▀', color: top, backgroundColor: bottom }
+      if (top) return bottom ? { text: '▀', color: top, backgroundColor: bottom } : { text: '▀', color: top }
       return bottom ? { text: '▄', color: bottom } : plain(' ')
     }),
   )
@@ -56,24 +45,33 @@ const sign = (text: string, color: string, backgroundColor: string): Part[] => [
   { text: ` ${text} `, color, backgroundColor, isBold: true },
 ]
 
-/** Give what is written beside the body in its two rows */
-function signOf(pose: Pose, frame: number): [Part[], Part[]] {
-  if (pose === 'works') return [sign(`${'code'.slice(0, frame + 1)}▌`.padEnd(5), '#87d787', '#303030'), []]
-  if (pose === 'thinks') return [sign('·'.repeat((frame + 1) % 4).padEnd(3), '#ffffff', '#4e4e4e'), [{ text: '°', color: '#767676' }]]
-  if (pose === 'needsYou') return [sign('hey!', '#262626', frame === 0 ? '#ffd75f' : '#ffaf00'), []]
-  return [[{ text: '   Z', color: '#8a8a8a', isBold: true }], [{ text: ' z', color: '#8a8a8a' }]]
+/** Give the body and what is written beside it, in two rows */
+function scene(pose: Pose, frame: number): { body: Part[][]; signs: [Part[], Part[]] } {
+  if (pose === 'works') {
+    // The eyes follow the letters it writes
+    const body = pixels([HEAD, frame < 2 ? EYES_LEFT : EYES_RIGHT, ...COMPUTER], { ...COLORS, ...COMPUTER_COLORS })
+    return { body, signs: [sign(`${'code'.slice(0, frame + 1)}▌`.padEnd(5), '#7fd77f', '#303030'), []] }
+  }
+  if (pose === 'thinks') {
+    const body = pixels([frame % 4 < 2 ? CURSOR_ON : CURSOR_OFF, HEAD, frame < 4 ? EYES_RIGHT : EYES_LEFT, CHEEKS], COLORS)
+    const dots = '·'.repeat((frame + 1) % 4).padEnd(3)
+    return { body, signs: [sign(dots, '#ffffff', '#4e4e4e'), [{ text: '°', color: '#767676' }]] }
+  }
+  if (pose === 'needsYou') {
+    // The second frame is a small jump, one pixel up
+    const body = frame === 1 ? [HEAD, EYES, CHEEKS, '........'] : [frame === 2 ? CURSOR_OFF : CURSOR_ON, HEAD, EYES, CHEEKS]
+    return { body: pixels(body, COLORS), signs: [sign('hey!', '#262626', '#ffd74c'), []] }
+  }
+  const body = pixels([CURSOR_OFF, HEAD, EYES, CHEEKS], { ...COLORS, ...ASLEEP_COLORS })
+  return { body, signs: [[{ text: '   Z', color: '#8a8a8a', isBold: true }], [{ text: ' z', color: '#8a8a8a' }]] }
 }
 
-/** Draw a creature in a pose, in two rows of text */
-export function companion(creature: number, pose: Pose, frame: number): [Part[], Part[]] {
-  const { colors, asleep, rows } = BODIES[creature]!
-  const body =
-    pose === 'works'
-      ? pixels([...rows.slice(0, 2), ...COMPUTER.rows], { ...colors, ...COMPUTER.colors })
-      : pixels(rows, pose === 'rests' ? { ...colors, E: asleep } : colors)
-  const signs = signOf(pose, frame).map(row => {
+/** Draw the companion in a pose, in two rows of text */
+export function companion(pose: Pose, frame: number): [Part[], Part[]] {
+  const { body, signs } = scene(pose, frame)
+  const [top, bottom] = signs.map((row, i) => {
     const width = row.reduce((columns, part) => columns + part.text.length, 0)
-    return [...row, plain(' '.repeat(SIGN_WIDTH - width))]
+    return [...body[i]!, ...row, plain(' '.repeat(SIGN_WIDTH - width))]
   })
-  return [[...body[0]!, ...signs[0]!], [...body[1]!, ...signs[1]!]]
+  return [top!, bottom!]
 }

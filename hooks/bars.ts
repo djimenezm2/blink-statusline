@@ -50,17 +50,8 @@ export function stackedBar(percent: number): Part[] {
   return [height === 0 ? { text: '▁', color: FREE } : { text: HEIGHTS[height]!, color: levelOf(percent).color }]
 }
 
-/** How many readings a chart shows */
-export const CHART_LENGTH = 12
-
-/** Draw the last readings of a figure as a line of upright bars, the newest at the end and spaces before the first */
-export function chart(percents: number[]): Part[] {
-  const shown = percents.slice(-CHART_LENGTH)
-  return [plain(' '.repeat(CHART_LENGTH - shown.length)), ...shown.map(percent => ({ text: HEIGHTS[Math.max(1, stepsInUse(percent, 8))]!, color: levelOf(percent).color }))]
-}
-
-/** Write a percentage in its color, with spaces up to the width of "100%" after it */
-export function percentText(percent: number): Part[] {
+/** Write a percentage in its color, with spaces after it up to the given width, which is the one of "100%" by default */
+export function percentText(percent: number, width = 4): Part[] {
   const text = `${Math.round(percent)}%`
-  return [{ text, color: levelOf(percent).color, isBold: true }, plain(' '.repeat(4 - text.length))]
+  return [{ text, color: levelOf(percent).color, isBold: true }, plain(' '.repeat(Math.max(0, width - text.length)))]
 }

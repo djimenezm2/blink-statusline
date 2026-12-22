@@ -3,14 +3,14 @@ import type { Choices, StyleName } from '../types'
 /** Every style with the line that describes it in the list */
 export const STYLES: Record<StyleName, string> = {
   original: 'aligned columns with bars that move smoothly',
-  cards: 'blocks of color with charts of the machine and a companion',
+  cards: 'blocks of color with a small companion',
 }
 
 export const DEFAULTS: Choices = { style: 'original', hasCompanion: true }
 
 /** What a person asks with /statusline */
 export type Asked =
-  | { kind: 'hello'; creature?: number }
+  | { kind: 'hello' }
   | { kind: 'style'; style: StyleName }
   | { kind: 'list'; unknown?: string }
   | { kind: 'companion'; isOn?: boolean }
@@ -31,7 +31,7 @@ export function choicesFrom(saved: unknown): Choices {
 export function askedOf(args: string): Asked | undefined {
   const [word, value, ...rest] = args.trim().split(/\s+/)
   if (rest.length > 0) return undefined
-  if (word === 'hello') return /^[1-9]$/.test(value ?? '') ? { kind: 'hello', creature: Number(value) - 1 } : { kind: 'hello' }
+  if (word === 'hello') return { kind: 'hello' }
   if (word === 'companion') {
     if (value === undefined) return { kind: 'companion' }
     return value === 'on' || value === 'off' ? { kind: 'companion', isOn: value === 'on' } : undefined

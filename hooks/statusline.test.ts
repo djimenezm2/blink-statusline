@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { bar, stackedBar, uprightBar } from './bars'
-import { FRAMES, textRow } from './greeting'
+import { figureRow, FRAMES, ROWS, textRow } from './greeting'
 import { layout } from './layout'
 import { busyBetween, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings } from './machine'
 import { slide } from './motion'
@@ -211,8 +211,13 @@ test('a folder that does not fit takes a first row of its own and the bars keep 
 })
 
 test('the greeting writes the installed version letter by letter after the title', async () => {
-  const title = (frame: number) => text(textRow(frame, 1, 0, '1.0.1'))
+  const title = (frame: number) => text(textRow(frame, 1, '1.0.1'))
   expect(title(FRAMES - 1)).toBe('Status Line v1.0.1')
   expect([6, 7, 8, 9].map(title)).toEqual(['Stat▌', 'Status L▌', 'Status Line ▌', 'Status Line v1.0▌'])
-  expect(text(textRow(FRAMES - 1, 1, 0, ''))).toBe('Status Line')
+  expect(text(textRow(FRAMES - 1, 1, ''))).toBe('Status Line')
+})
+
+test('every row of the mascot keeps its width in every frame of the greeting', async () => {
+  for (let frame = 0; frame < FRAMES; frame += 1)
+    for (let row = 0; row < ROWS; row += 1) expect(widthOf(figureRow(frame, row))).toBe(17)
 })

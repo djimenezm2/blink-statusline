@@ -3,7 +3,6 @@ import { expect, test } from 'claude-code/testing'
 import { cards } from './cards'
 import { companion, COMPANION_WIDTH, POSES } from './companion'
 import type { Pose } from './companion'
-import { CREATURES } from './creatures'
 import { createCompanion } from './motion'
 import { widthOf } from './parts'
 import type { Part } from './parts'
@@ -15,10 +14,9 @@ const VIEW: View = {
   branch: { name: 'main', staged: 2, modified: 5, untracked: 1 },
   percents: { context: 31, fiveHour: 40, sevenDay: 88, ram: 53, swap: 19, cpu: 41, disk: 49 },
   resets: { fiveHour: 4200, sevenDay: 388800 },
-  history: { cpu: [22, 52, 92, 41], ram: [40, 47, 58, 53] },
 }
 const LONG = { ...VIEW, folder: 'my-app/worktrees/fix-login-screen/src/components/forms/address' }
-const PET = companion(0, 'rests', 0)
+const PET = companion('rests', 0)
 const text = (row: Part[]) => row.map(part => part.text).join('')
 const drawn = (view: View, width: number, maxRows = 5) => cards(view, width, maxRows, PET).map(text)
 
@@ -59,9 +57,18 @@ test('the cards take the place of a companion that is off', async () => {
   }
 })
 
-test('the charts keep their width while the first readings arrive', async () => {
-  const widths = [[], [41], Array(12).fill(41)].map(cpu => widthOf(cards({ ...VIEW, history: { cpu, ram: [53] } }, 200, 5, PET)[0]!))
-  expect(new Set(widths).size).toBe(1)
+test('the machine shows its use with bars as the other cards do, so nothing touches the row above', async () => {
+  const rows = cards(VIEW, 200, 5, PET)
+  const [top, bottom] = rows.map(row => text(row).slice(text(row).indexOf(row === rows[0] ? 'cpu' : 'ram')))
+  expect(top!.trimEnd()).toBe('cpu ▆▆▆▆▆▆▆▆ 41%  swap ▆▆▆▆▆▆▆▆ 19%')
+  expect(bottom!.trimEnd()).toBe('ram ▆▆▆▆▆▆▆▆ 53%  disk ▆▆▆▆▆▆▆▆ 49%')
+})
+
+test('one space is left before the reset, also when a limit reaches 100%', async () => {
+  expect(drawn(VIEW, 160).join('\n')).toContain('88% ↻')
+  const full = drawn({ ...VIEW, percents: { ...VIEW.percents, sevenDay: 100 } }, 160)
+  expect(full[1]).toContain('100% ↻')
+  expect(full[0]!.indexOf('↻')).toBe(full[1]!.indexOf('↻'))
 })
 
 test('a long folder takes the first row and is cut only when it does not fit there', async () => {
@@ -75,8 +82,8 @@ test('a long folder takes the first row and is cut only when it does not fit the
 
 test('a plan limit shows when it starts over and nothing else', async () => {
   const all = drawn(VIEW, 160).join('\n')
-  expect(all).toContain('88%  ↻ 4d12h')
-  expect(all).toContain('40%  ↻ 1h10m')
+  expect(all).toContain('88% ↻ 4d12h')
+  expect(all).toContain('40% ↻ 1h10m')
   expect(all).not.toContain('out in')
 })
 
@@ -87,13 +94,12 @@ test('a folder outside a repository says so, and says nothing until that is know
   }
 })
 
-test('every creature has every pose in two rows of the same width', async () => {
-  for (let creature = 0; creature < CREATURES.length; creature += 1)
-    for (const pose of Object.keys(POSES) as Pose[])
-      for (let frame = 0; frame < POSES[pose].frames; frame += 1)
-        expect(companion(creature, pose, frame).map(widthOf)).toEqual([COMPANION_WIDTH, COMPANION_WIDTH])
-  expect(text(companion(0, 'works', 3)[0]!)).toContain('code')
-  expect(text(companion(0, 'needsYou', 0)[0]!)).toContain('hey!')
+test('the companion has every pose in two rows of the same width', async () => {
+  for (const pose of Object.keys(POSES) as Pose[])
+    for (let frame = 0; frame < POSES[pose].frames; frame += 1)
+      expect(companion(pose, frame).map(widthOf)).toEqual([COMPANION_WIDTH, COMPANION_WIDTH])
+  expect(text(companion('works', 3)[0])).toContain('code')
+  expect(text(companion('needsYou', 0)[0])).toContain('hey!')
 })
 
 test('the companion moves only while something happens', async () => {
@@ -117,7 +123,6 @@ test('the companion moves only while something happens', async () => {
 
 test('the command understands the greeting and the styles, and leaves the rest to Claude Code', async () => {
   expect(askedOf('hello')).toEqual({ kind: 'hello' })
-  expect(askedOf(' hello 3 ')).toEqual({ kind: 'hello', creature: 2 })
   expect(askedOf('style')).toEqual({ kind: 'list' })
   expect(askedOf('style cards')).toEqual({ kind: 'style', style: 'cards' })
   expect(askedOf('style nope')).toEqual({ kind: 'list', unknown: 'nope' })

@@ -4,7 +4,6 @@ import type { EngineInterface, Register } from 'claude-code'
 import { cards } from './cards'
 import { companion } from './companion'
 import type { Pose } from './companion'
-import { CREATURES } from './creatures'
 import { figureRow, hasDivider, ROWS, textRow, WIDTH } from './greeting'
 import { layout } from './layout'
 import { createCompanion, createFollower, createGreeter } from './motion'
@@ -46,7 +45,6 @@ export const register: Register = on => {
   let isBusy = false
   let sleepTimer: { cancel: () => void } | undefined
   const choices = () => reader?.choices() ?? DEFAULTS
-  let creature = Math.floor(Math.random() * CREATURES.length)
   let version = ''
   let reader: Awaited<ReturnType<typeof createReader>> | undefined
 
@@ -109,9 +107,6 @@ export const register: Register = on => {
       const note = choices().style === 'cards' ? '' : ', and it is drawn with /statusline style cards'
       return { text: `The companion is ${hasCompanion ? 'on' : 'off'} in every session of this computer${note}` }
     }
-    // Without a number the next creature is any other than the one just shown
-    const other = (creature + 1 + Math.floor(Math.random() * (CREATURES.length - 1))) % CREATURES.length
-    creature = asked.creature !== undefined && CREATURES[asked.creature] ? asked.creature : other
     greet($, greeter)
     return { text: 'Hello!' }
   })
@@ -127,16 +122,16 @@ export const register: Register = on => {
       const margin = plain(' '.repeat(Math.max(0, Math.floor((columns - WIDTH) / 2))))
       rows = Array.from({ length: ROWS }, (_, row) => [
         margin,
-        ...figureRow(frame, row, creature),
+        ...figureRow(frame, row),
         dim(hasDivider(frame, row) ? '│  ' : '   '),
-        ...textRow(frame, row, creature, version),
+        ...textRow(frame, row, version),
       ])
     } else {
       // Nothing is drawn until the first figures are known
       const width = columns - 2 * MARGIN
       if (view?.style === 'cards') {
         const { pose, frame } = await read($, companionOnScreen)
-        rows = cards(view, width, maxRows, companion(creature, pose, frame))
+        rows = cards(view, width, maxRows, companion(pose, frame))
       } else {
         rows = view ? layout(view, width, maxRows) : []
       }

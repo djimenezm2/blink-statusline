@@ -1,5 +1,5 @@
-import { bar, chart, percentText, uprightBar } from './bars'
-import { ACCENT, branchCounts, layout, shortTime, withShortFolder } from './layout'
+import { bar, percentText } from './bars'
+import { ACCENT, branchCounts, layout, limitTextWidth, shortTime, withShortFolder } from './layout'
 import { plain, widthOf } from './parts'
 import type { Part } from './parts'
 import type { View } from '../types'
@@ -7,13 +7,13 @@ import type { View } from '../types'
 /** A block of color with two rows of figures */
 type Card = [Part[], Part[]]
 
-/** How much each card draws, from everything to only the numbers */
-type Size = { context: number; limit: number; hasCharts: boolean }
+/** The length of the bars of each card, from everything to only the numbers */
+type Size = { context: number; limit: number; machine: number }
 
 const SIZES: Size[] = [
-  { context: 10, limit: 12, hasCharts: true },
-  { context: 8, limit: 8, hasCharts: false },
-  { context: 0, limit: 0, hasCharts: false },
+  { context: 10, limit: 12, machine: 8 },
+  { context: 8, limit: 8, machine: 0 },
+  { context: 0, limit: 0, machine: 0 },
 ]
 
 const LIGHT_CARD = '#303030'
@@ -62,7 +62,7 @@ function limitRow({ percents, resets }: View, [name, key]: (typeof LIMITS)[numbe
   const [percent, left] = [percents[key], resets[key]]
   if (percent === undefined) return []
   const reset = left === undefined ? [] : [label(` ↻ ${shortTime(left)}`)]
-  return [label(`${name} `), ...cardBar(percent, length), ...percentText(percent), ...reset]
+  return [label(`${name} `), ...cardBar(percent, length), ...percentText(percent, limitTextWidth(percents)), ...reset]
 }
 
 /** Write the plan limits Claude Code sends, or undefined when it sends none */
@@ -72,15 +72,13 @@ function limitRows(view: View, size: Size): Card | undefined {
 }
 
 /** Write two figures of the machine in each row, or undefined while none is known */
-function machineRows({ percents, history }: View, { hasCharts }: Size): Card | undefined {
-  const rows = ([['cpu', 'swap'], ['ram', 'disk']] as const).map(([moving, still]) => {
-    const [first, second] = [percents[moving], percents[still]]
-    const line = hasCharts ? withSpace(chart(history?.[moving] ?? [])) : []
-    const upright = hasCharts && second !== undefined ? withSpace(uprightBar(second)) : []
-    return [
-      ...(first === undefined ? [] : [label(`${moving} `), ...line, ...percentText(first)]),
-      ...(second === undefined ? [] : [label(` ${still.padEnd(4)} `), ...upright, ...percentText(second)]),
-    ]
+function machineRows({ percents }: View, { machine }: Size): Card | undefined {
+  const rows = ([['cpu', 'swap'], ['ram', 'disk']] as const).map(keys => {
+    const known = keys.flatMap(key => {
+      const percent = percents[key]
+      return percent === undefined ? [] : [[label(`${key.padEnd(key === keys[0] ? 3 : 4)} `), ...cardBar(percent, machine), ...percentText(percent)]]
+    })
+    return known.flatMap((figure, i) => (i === 0 ? figure : [plain(' '), ...figure]))
   }) as Card
   return rows.some(row => row.length > 0) ? rows : undefined
 }
