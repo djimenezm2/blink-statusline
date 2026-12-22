@@ -6,7 +6,7 @@ export const STYLES: Record<StyleName, string> = {
   cards: 'blocks of color with a small companion and the folder over the prompt',
 }
 
-export const DEFAULTS: Choices = { style: 'original', hasCompanion: true }
+export const DEFAULTS: Choices = { style: 'cards', hasCompanion: true }
 
 /** What a person asks with /statusline */
 export type Asked =
