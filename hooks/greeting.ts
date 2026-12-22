@@ -1,10 +1,10 @@
 import { pixels } from './companion'
-import { ACCENT, COLORS, ROWS_HAND_DOWN, ROWS_HAND_UP } from './mascot'
+import { ACCENT, COLORS, mascot } from './mascot'
 import { joined } from './parts'
 import type { Part } from './parts'
 
 const PIXEL_ROWS = 10
-const FIGURE_COLUMNS = 17
+const FIGURE_COLUMNS = 14
 /** How many rows below the top the text starts, which centers it on the figure */
 const TEXT_TOP = 1
 
@@ -26,8 +26,13 @@ const SHINE_FRAMES = Math.ceil((COLUMNS + SHINE_COLUMNS) / SHINE_COLUMNS_PER_FRA
 /** How long each frame stays on screen in milliseconds, the shortest time in which the terminal draws every one */
 export const FRAME_MS = 100
 
-/** How many frames the greeting has, the last three hold the finished drawing */
-export const FRAMES = SHINE_START + SHINE_FRAMES + 3
+/** The pixels the mascot is over the ground in the frames of its hop */
+const HOP: Record<number, number> = { [RISE_FRAMES]: 1, [RISE_FRAMES + 1]: 2, [RISE_FRAMES + 2]: 1 }
+const READING_START = RISE_FRAMES + 4
+const BLINK_START = SHINE_START + 4
+
+/** How many frames the greeting has, which last three seconds, and the last two hold the finished drawing */
+export const FRAMES = SHINE_START + SHINE_FRAMES + 2
 
 /** How many terminal columns the greeting takes, the figure, the divider and the text */
 export const WIDTH = FIGURE_COLUMNS + 3 + COLUMNS
@@ -35,21 +40,16 @@ export const WIDTH = FIGURE_COLUMNS + 3 + COLUMNS
 /** How many terminal rows the greeting takes */
 export const ROWS = PIXEL_ROWS / 2
 
-/** Draw one terminal row of the mascot, two pixels high, while it rises from below, waves, blinks and its cursor turns on and off */
+/** Draw one terminal row of the mascot, two pixels high, while it rises, hops once, reads the text as it is written and blinks */
 export function figureRow(frame: number, row: number): Part[] {
-  const drawing = Math.floor(frame / 3) % 2 === 1 ? ROWS_HAND_UP : ROWS_HAND_DOWN
-  const isBlinking = frame % 14 >= 12
-  const isCursorOff = Math.floor(frame / 4) % 2 === 1
+  const isReading = frame >= READING_START && frame < SHINE_START
+  const isBlinking = frame >= BLINK_START && frame < BLINK_START + 2
+  const isLightOn = frame < SHINE_START || frame >= SHINE_START + 3
+  const drawing = mascot(isReading ? 'aside' : isBlinking ? 'shut' : 'front', isLightOn)
   const hidden = Math.max(0, RISE_FRAMES - 1 - frame) * RISE_PIXELS_PER_FRAME
-  const line = (y: number) => {
-    const letters = [...(drawing[y - hidden] ?? '.'.repeat(FIGURE_COLUMNS))]
-    return letters.map((letter, x) => {
-      // The upper half of an eye takes the color of the body, so the eyes close to a line
-      if (isBlinking && 'WE'.includes(letter) && drawing[y - hidden + 1]?.[x] === 'E') return 'M'
-      return isCursorOff && letter === 'Y' ? 'y' : letter
-    })
-  }
-  return joined(pixels([line(row * 2).join(''), line(row * 2 + 1).join('')], COLORS)[0]!)
+  const top = PIXEL_ROWS - drawing.length + hidden - (HOP[frame] ?? 0)
+  const line = (y: number) => drawing[y - top] ?? '.'.repeat(FIGURE_COLUMNS)
+  return joined(pixels([line(row * 2), line(row * 2 + 1)], COLORS)[0]!)
 }
 
 /** Tell whether the divider already reaches a row, it grows down as the figure rises */

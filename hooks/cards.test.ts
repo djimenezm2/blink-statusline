@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
-import { chart, uprightBar } from './bars'
-import { cards } from './cards'
+import { chart } from './bars'
+import { cards, folderStrip } from './cards'
 import { companion, COMPANION_WIDTH, POSES } from './companion'
 import type { Pose } from './companion'
 import { createCompanion } from './motion'
@@ -11,122 +11,112 @@ import { askedOf, STYLES } from './styles'
 import type { View } from '../types'
 
 const VIEW: View = {
-  style: 'cards', hasCompanion: true, model: 'Opus 5.6', effort: 'high', isFast: false, folder: 'my-app', seconds: 7800, cost: 12.5,
+  style: 'cards', hasCompanion: true, model: 'Opus 5.6', effort: 'high', isFast: false, folder: 'my-app', path: '~/dev/my-app', seconds: 7800, cost: 12.5,
   branch: { name: 'main', staged: 2, modified: 5, untracked: 1 },
   percents: { context: 31, fiveHour: 40, sevenDay: 88, ram: 53, swap: 19, cpu: 41, disk: 49 },
   resets: { fiveHour: 4200, sevenDay: 388800 },
   history: { cpu: [22, 52, 92, 41], ram: [40, 47, 58, 53] },
 }
-const LONG = { ...VIEW, folder: 'my-app/worktrees/fix-login-screen/src/components/forms/address' }
+const { fiveHour, ...ONE_LIMIT } = VIEW.percents
 const PET = companion('rests', 0)
 const text = (row: Part[]) => row.map(part => part.text).join('')
-const drawn = (view: View, width: number, maxRows = 5) => cards(view, width, maxRows, PET).map(text)
+const drawn = (view: View, width = 160, maxRows = 5) => (cards(view, width, maxRows, PET) ?? []).map(text)
 
-test('no card is wider than the terminal and no form has too many rows', async () => {
-  for (let width = 44; width <= 220; width += 4)
-    for (const maxRows of [2, 3, 5])
-      for (const view of [VIEW, LONG, { ...VIEW, resets: {}, percents: { ram: 23 } }]) {
-        const rows = cards(view, width, maxRows, PET)
-        expect(rows.length > 0 && rows.length <= maxRows).toBe(true)
-        if (maxRows === 5) expect(Math.max(...rows.map(widthOf)) <= width).toBe(true)
-      }
-})
-
-test('every figure is present in every form wide enough for it', async () => {
-  for (let width = 60; width <= 200; width += 5)
-    for (const view of [VIEW, LONG]) {
-      const all = drawn(view, width).join('\n')
-      for (const figure of ['Opus 5.6', 'high', '31%', '2h10m', '$12.50', '40%', '88%', '41%', '53%', '19%', '49%', 'main', '+2', '~5', '?1'])
-        expect(all).toContain(figure)
+test('the cards are four rows as wide as each other, or nothing where they do not fit', async () => {
+  for (let width = 40; width <= 220; width += 1)
+    for (const view of [VIEW, { ...VIEW, percents: ONE_LIMIT }, { ...VIEW, percents: { ram: 23 }, resets: {} }]) {
+      const rows = cards(view, width, 5, PET)
+      if (!rows) continue
+      expect(rows.length).toBe(4)
+      expect(new Set(rows.map(widthOf)).size).toBe(1)
+      expect(widthOf(rows[0]!) <= width).toBe(true)
     }
+  expect(cards(VIEW, 60, 5, PET)).toBe(undefined)
+  expect(cards(VIEW, 160, 3, PET)).toBe(undefined)
 })
 
-test('a short folder has its own card, beside the others or under the plan limits in a narrow terminal', async () => {
-  expect(drawn(VIEW, 160).length).toBe(3)
-  expect(drawn(VIEW, 110).length).toBe(3)
-  const narrow = drawn(VIEW, 62)
-  expect(narrow.length).toBe(4)
-  expect(narrow[0]).toContain('Opus 5.6')
-  expect(narrow[2]).toContain('cpu')
-  expect(narrow[2]!.indexOf('my-app')).toBe(narrow[0]!.indexOf('5h'))
+test('every figure is in the cards', async () => {
+  const all = drawn(VIEW).join('\n')
+  for (const figure of ['Opus 5.6', 'high', 'up 2h10m', '31%', '$12.50', '40% ↻ 1h10m', '88% ↻ 4d12h', '41%', '53%', '19%', '49%'])
+    expect(all).toContain(figure)
 })
 
-test('the cards take the place of a companion that is off', async () => {
-  for (const width of [160, 110]) {
-    const rows = cards({ ...VIEW, hasCompanion: false }, width, 5, PET).map(text)
-    expect(rows.length).toBe(3)
-    expect(rows[0]).toMatch(/^ Opus/)
+test('a narrower terminal gets shorter charts first and then no companion', async () => {
+  const whole = widthOf(cards(VIEW, 160, 5, PET)![0]!)
+  const widths = [whole, whole - 1, whole - 6].map(width => widthOf(cards(VIEW, width, 5, PET)![0]!))
+  expect(widths[0]! - widths[1]!).toBe(5)
+  expect(widths[1]! - widths[2]!).toBe(COMPANION_WIDTH + 1)
+  expect(drawn({ ...VIEW, hasCompanion: false })[1]).toMatch(/^ Opus/)
+})
+
+test('the padding above and below a card is a quarter of a row', async () => {
+  const rows = cards({ ...VIEW, hasCompanion: false }, 160, 5, PET)!
+  expect(rows[0]![0]!.text).toMatch(/^▂+$/)
+  expect(rows[3]![0]!.text).toMatch(/^▆+$/)
+  expect([rows[0]![0]!.isInverse, rows[3]![0]!.isInverse]).toEqual([undefined, true])
+})
+
+test('the bars of the machine have nothing behind and leave a gap to the ones above', async () => {
+  const full = { ...VIEW, percents: { ...VIEW.percents, ram: 100, swap: 100, cpu: 100, disk: 100 }, history: { cpu: Array(15).fill(100), ram: Array(15).fill(100) } }
+  for (const row of cards(full, 160, 5, PET)!.slice(1, 3)) {
+    const machine = row.slice(row.findIndex(part => /^(cpu|ram) $/.test(part.text)))
+    const bars = machine.filter(part => /^[▁-█]$/.test(part.text))
+    expect(bars.length).toBe(16)
+    expect(bars.every(part => part.text === '▆' && part.backgroundColor === '#262626')).toBe(true)
   }
 })
 
-test('the charts keep their width while the first readings arrive', async () => {
-  const widths = [[], [41], Array(20).fill(41)].map(cpu => widthOf(cards({ ...VIEW, history: { cpu, ram: [53] } }, 200, 5, PET)[0]!))
-  expect(new Set(widths).size).toBe(1)
+test('the bars of the plan limits leave a gap between them', async () => {
+  const [, upper, lower] = cards(VIEW, 160, 5, PET)!
+  expect(upper!.some(part => /^▁+$/.test(part.text) && part.color === '#262626')).toBe(true)
+  expect(lower!.some(part => /^▇+$/.test(part.text) && part.backgroundColor === '#262626')).toBe(true)
 })
 
-test('a chart is a row of twenty bars drawn as the ones of the swap and the disk', async () => {
-  const percents = [0, 1, 12, 50, 88, 99, 100]
-  const drawnChart = chart(percents)
-  expect(drawnChart.length).toBe(20)
-  expect(drawnChart.slice(-7)).toEqual(percents.flatMap(uprightBar))
-  expect(drawnChart.slice(0, 13).every(part => part.text === ' ' && part.backgroundColor !== undefined)).toBe(true)
-  expect(drawnChart.at(-1)!.text).toBe('█')
-})
-
-test('a free row keeps the upright bars apart, and it is left out where there is no room for it', async () => {
-  for (const view of [VIEW, LONG]) {
-    const rows = cards(view, 160, 5, PET).slice(-3)
-    expect(text(rows[1]!.slice(-3)).trim()).toBe('')
-    expect(rows[1]!.some(part => '▁▂▃▄▅▆▇█'.includes(part.text) && part.backgroundColor === '#3a3a3a')).toBe(false)
-  }
-  expect(drawn(VIEW, 160, 2).length).toBe(2)
-  expect(drawn(LONG, 160, 3).length).toBe(3)
+test('a chart shows the last fifteen readings and keeps its width while the first ones arrive', async () => {
+  expect(widthOf(chart([]))).toBe(15)
+  expect(text(chart([0, 50, 100]))).toBe(`${' '.repeat(13)}▃▆`)
+  expect(text(chart(Array.from({ length: 30 }, (_, i) => (i < 15 ? 100 : 50))))).toBe('▃'.repeat(15))
 })
 
 test('one space is left before the reset, also when a limit reaches 100%', async () => {
-  expect(drawn(VIEW, 160).join('\n')).toContain('88% ↻')
-  const full = drawn({ ...VIEW, percents: { ...VIEW.percents, sevenDay: 100 } }, 160)
+  const full = drawn({ ...VIEW, percents: { ...VIEW.percents, sevenDay: 100 } })
   expect(full[2]).toContain('100% ↻')
-  expect(full[0]!.indexOf('↻')).toBe(full[2]!.indexOf('↻'))
+  expect(full[1]!.indexOf('↻')).toBe(full[2]!.indexOf('↻'))
 })
 
-test('a long folder takes the first row and is cut only when it does not fit there', async () => {
-  for (const width of [150, 110, 90]) {
-    const rows = drawn(LONG, width)
-    expect(rows.length).toBe(4)
-    expect(rows[0]).toContain(LONG.folder)
-  }
-  expect(drawn(LONG, 60)[0]).toMatch(/^…/)
+test('a single plan limit has its bar over the time left', async () => {
+  const rows = drawn({ ...VIEW, percents: ONE_LIMIT })
+  expect(rows[1]).toContain('7d ')
+  expect(rows[2]).toContain('resets in 4d12h')
+  expect(rows.join('')).not.toContain('↻')
+  expect(drawn({ ...VIEW, percents: { cpu: 5 } }).join('')).not.toContain('resets')
 })
 
-test('a plan limit shows when it starts over and nothing else', async () => {
-  const all = drawn(VIEW, 160).join('\n')
-  expect(all).toContain('88% ↻ 4d12h')
-  expect(all).toContain('40% ↻ 1h10m')
-  expect(all).not.toContain('out in')
+test('the folder is whole over the prompt, and is cut only when the terminal is narrower', async () => {
+  const long = { ...VIEW, path: '~/dev/my-app/worktrees/fix-login-screen/src/components/forms/address' }
+  expect(text(folderStrip(long, 150))).toBe(` ${long.path}  ·  main +2 ~5 ?1 `)
+  expect(widthOf(folderStrip(long, 60)) <= 60).toBe(true)
+  expect(text(folderStrip({ ...VIEW, branch: null }, 150))).toBe(' ~/dev/my-app  ·  no repo ')
+  expect(text(folderStrip({ ...VIEW, branch: undefined }, 150))).toBe(' ~/dev/my-app ')
 })
 
-test('a folder outside a repository says so, and says nothing until that is known', async () => {
-  for (const view of [VIEW, LONG]) {
-    expect(drawn({ ...view, branch: null }, 160).join('\n')).toContain('no repo')
-    expect(drawn({ ...view, branch: undefined }, 160).join('\n')).not.toContain('no repo')
-  }
-})
-
-test('the companion has every pose in three rows of the same width', async () => {
+test('the companion has every pose in four rows of the same width, and stands in the middle of them', async () => {
   for (const pose of Object.keys(POSES) as Pose[])
     for (let frame = 0; frame < POSES[pose].frames; frame += 1)
-      expect(companion(pose, frame).map(widthOf)).toEqual(Array(3).fill(COMPANION_WIDTH))
-  expect(text(companion('works', 3)[0]!)).toContain('code')
-  expect(text(companion('needsYou', 0)[0]!)).toContain('hey!')
+      expect(companion(pose, frame).map(widthOf)).toEqual(Array(4).fill(COMPANION_WIDTH))
+  for (const pose of ['thinks', 'rests'] as const) {
+    const body = companion(pose, 0).map(row => text(row).slice(0, 8).trim() !== '')
+    expect(body).toEqual([false, true, true, false])
+  }
+  expect(text(companion('works', 3)[1]!)).toContain('code')
+  expect(text(companion('needsYou', 0)[1]!)).toContain('hey!')
 })
 
-test('the letters of its sleep climb one by one from the ground to over its head', async () => {
-  const letters = (frame: number) => companion('rests', frame).map(row => text(row).slice(8).trimEnd())
-  expect(letters(0)).toEqual(['', '', ' z'])
-  expect(letters(1)).toEqual(['', '  z', ' z'])
-  expect(letters(2)).toEqual(['   Z', '  z', ' z'])
-  expect(letters(3)).toEqual(letters(2))
+test('the letters of its sleep are born beside it and climb one after another', async () => {
+  const letters = (frame: number) => companion('rests', frame).slice(0, 3).map(row => text(row).slice(8).trimEnd())
+  expect([0, 1, 2, 3, 4, 5].map(letters)).toEqual([
+    ['', '', 'z'], ['', ' z', 'z'], ['  Z', ' z', 'z'], ['  Z', ' z', ''], ['  Z', '', ''], ['', '', ''],
+  ])
 })
 
 test('the companion never has more than one timer, and none while it is off', async () => {

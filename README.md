@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/blink.svg" width="168" alt="Blink, a small round creature with a light on its head">
+</p>
+
 # Status Line for Claude Code
 
 A status line that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles, and Blink stays as a companion in one of them.
@@ -74,7 +78,7 @@ claude plugin update statusline@claude-code-statusline
 | 📁, 🌿 | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
 | ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
 
-Colors are green under 70%, yellow from 70% and red from 90%. Everything goes in two rows when it fits, and otherwise the folder takes a first row of its own. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
+Colors are green under 70%, yellow from 70% and red from 90%. In the bars that lie down, a darker cell at the end is half a cell. Everything goes in two rows when it fits, and otherwise the folder takes a first row of its own. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
 The time left until a limit starts over is written as `<1m` in its last minute.
 
@@ -84,13 +88,13 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 | --- | --- |
 | `/statusline style` | Lists the styles and marks the one in use |
 | `/statusline style original` | The rows shown above, which is the style everyone starts with |
-| `/statusline style cards` | Blocks of color, with the last twenty seconds of the processor and the memory, and Blink as a companion |
+| `/statusline style cards` | Blocks of color, with the last fifteen seconds of the processor and the memory, and Blink as a companion |
 | `/statusline companion off` | Hides the companion of the cards, and `on` brings it back |
 | `/statusline hello` | Plays the greeting again |
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The companion writes on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. The cards take three rows, or four with a long folder, and go one under the other in a narrow terminal.
+The companion writes on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. The cards take four rows, and the folder with its branch goes over the prompt. In a narrower terminal the charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
 
 Neither the greeting nor the companion moves when `prefersReducedMotion` is on in the settings.
 

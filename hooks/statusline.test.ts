@@ -1,20 +1,20 @@
 import { expect, test } from 'claude-code/testing'
 
-import { bar, stackedBar, uprightBar } from './bars'
-import { figureRow, FRAMES, ROWS, textRow } from './greeting'
+import { bar, cardBar, lowBar, stackedBar, uprightBar } from './bars'
+import { figureRow, FRAME_MS, FRAMES, ROWS, textRow } from './greeting'
 import { layout, shortTime } from './layout'
 import { busyBetween, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings } from './machine'
 import { slide } from './motion'
 import { joined, widthOf } from './parts'
 import type { Part } from './parts'
-import { folderName, modelName, parseGit, savedEffort } from './session'
+import { folderName, modelName, parseGit, savedEffort, shortPath } from './session'
 import { createReader } from './sources'
 import type { Percents, View } from '../types'
 
 const PERCENTS = { context: 42, fiveHour: 61, sevenDay: 80, ram: 23, swap: 0, cpu: 45, disk: 49 }
 const VIEW: View = {
   style: 'original', hasCompanion: true,
-  model: 'Opus 5.6', effort: 'high', isFast: false, folder: 'app', seconds: 7800, cost: 12.5,
+  model: 'Opus 5.6', effort: 'high', isFast: false, folder: 'app', path: '~/dev/app', seconds: 7800, cost: 12.5,
   percents: PERCENTS, resets: { fiveHour: 7230, sevenDay: 400000 },
 }
 const BRANCH = { name: 'feature/a-rather-long-branch-name', staged: 1200, modified: 3, untracked: 27000 }
@@ -50,24 +50,26 @@ test('figures Claude Code does not have yet are left out', async () => {
   expect(rows.join('')).not.toContain('cpu')
 })
 
-test('every bar ends with its tip at the cell nearest to the percentage and is full only at 100%', async () => {
-  for (const length of [6, 8, 12, 16]) {
+test('every lying bar is as long as its percentage, to the nearest half cell', async () => {
+  for (const length of [6, 8, 10, 12, 16])
     for (let percent = 0; percent <= 100; percent += 1) {
-      const [used, tip, free] = bar(percent, length).map(part => part.text.length)
-      const end = used! + tip!
-      expect(end + free!).toBe(length)
-      expect(tip).toBe(percent === 0 || percent === 100 ? 0 : 1)
-      expect(end === length).toBe(percent === 100)
-      const isInside = percent > 50 / length && percent < 100 - 150 / length
-      if (isInside) expect(Math.abs(end - (percent / 100) * length) <= 0.5 + 1e-9).toBe(true)
+      const drawings = [bar(percent, length), cardBar(percent, length, 'upper', '#262626'), cardBar(percent, length, 'lower', '#262626')]
+      for (const drawing of drawings) {
+        const [whole, half, free] = drawing.map(part => part.text.length)
+        expect(whole! + half! + free!).toBe(length)
+        expect(Math.abs(whole! + half! / 2 - (percent / 100) * length) <= 0.25 + 1e-9).toBe(true)
+      }
     }
-  }
-  expect(bar(95, 12).map(part => part.text.length)).toEqual([10, 1, 1])
+  const cells = (percent: number) => bar(percent, 12).map(part => part.text.length)
+  expect([0, 1, 5, 10, 95, 97, 99, 100].map(cells)).toEqual([[0, 0, 12], [0, 0, 12], [0, 1, 11], [1, 0, 11], [11, 1, 0], [11, 1, 0], [12, 0, 0], [12, 0, 0]])
 })
 
-test('an upright bar rises in eighths', async () => {
-  expect([0, 1, 12, 50, 88, 99, 100].map(percent => text(uprightBar(percent))).join('')).toBe(' ▁▁▄▇▇█')
-  expect([0, 1, 50, 99, 100].map(percent => text(stackedBar(percent))).join('')).toBe('▁▁▃▅▆')
+test('every upright bar is as tall as its percentage, to the nearest step', async () => {
+  const heights = ' ▁▂▃▄▅▆▇█'
+  for (let percent = 0; percent <= 100; percent += 1)
+    for (const [draw, steps] of [[uprightBar, 8], [lowBar, 6]] as const)
+      expect(Math.abs(heights.indexOf(text(draw(percent))) - (percent / 100) * steps) <= 0.5 + 1e-9).toBe(true)
+  expect([0, 1, 50, 100].map(percent => text(stackedBar(percent))).join('')).toBe('▁▁▃▆')
 })
 
 test('bars on neighboring rows never touch', async () => {
@@ -113,6 +115,9 @@ test('the branch, the model and the folder are written for a person', async () =
   expect(['claude-opus-5-6', 'claude-haiku-5-5-20260801', 'claude-opus-5-6[1m]', 'other'].map(modelName)).toEqual(['Opus 5.6', 'Haiku 5.5', 'Opus 5.6', 'other'])
   expect(folderName('C:\\work\\app\\src', 'C:\\work\\app')).toBe('app/src')
   expect(folderName('/', '/')).toBe('/')
+  expect(shortPath('/home/ana/dev/app/src', '/home/ana')).toBe('~/dev/app/src')
+  expect(shortPath('C:\\Users\\Ana\\app', 'C:\\Users\\Ana')).toBe('~/app')
+  expect([['/home/ana', '/home/ana'], ['/home/anabel/x', '/home/ana'], ['/srv/x', undefined], ['/', '/root']].map(([cwd, home]) => shortPath(cwd!, home))).toEqual(['~', '/home/anabel/x', '/srv/x', '/'])
 })
 
 test('bars fill from empty and reach their value step by step', async () => {
@@ -217,9 +222,13 @@ test('the greeting writes the installed version letter by letter after the title
   expect(text(textRow(FRAMES - 1, 1, ''))).toBe('Status Line')
 })
 
+test('the greeting lasts three seconds', async () => {
+  expect(FRAMES * FRAME_MS).toBe(3000)
+})
+
 test('every row of the mascot keeps its width in every frame of the greeting', async () => {
   for (let frame = 0; frame < FRAMES; frame += 1)
-    for (let row = 0; row < ROWS; row += 1) expect(widthOf(figureRow(frame, row))).toBe(17)
+    for (let row = 0; row < ROWS; row += 1) expect(widthOf(figureRow(frame, row))).toBe(14)
 })
 
 test('the usage file tells when each plan limit starts over, and leaves it empty without that limit', async () => {

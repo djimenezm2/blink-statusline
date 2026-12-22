@@ -10,7 +10,7 @@ export const POSES: Record<Pose, { frames: number; ms: number }> = {
   works: { frames: 4, ms: 450 },
   thinks: { frames: 8, ms: 450 },
   needsYou: { frames: 4, ms: 450 },
-  rests: { frames: 4, ms: 900 },
+  rests: { frames: 7, ms: 900 },
 }
 
 const BODY_WIDTH = 8
@@ -23,13 +23,15 @@ const HEAD = '..LLLM..'
 const EYES = '.MEMMEM.'
 const EYES_LEFT = '.MEMEMM.'
 const EYES_RIGHT = '.MMEMEM.'
-/** The lower half of the body, from the cheeks to the ground */
-const BASE = ['.CMMMMC.', 'MMMMMMMM', '.DDDDDD.']
+const BASE = '.MMMMMM.'
 const NOTHING = '........'
 /** The back of the computer, which covers the lower half of the body */
 const COMPUTER = ['.KKKKKK.', '.KKooKK.', 'kkkkkkkk']
 const COMPUTER_COLORS = { K: '#8a8a8a', k: '#5f5f5f', o: '#d0d0d0' }
-const ASLEEP_COLORS = { L: COLORS.D!, M: COLORS.D!, E: COLORS.M!, C: '#af7f7f', D: '#4c7f7f' }
+const ASLEEP_COLORS = { L: COLORS.D!, M: COLORS.D!, E: COLORS.M! }
+
+/** Place the body without the computer, two pixels from the top */
+const standing = (light: string, eyes: string) => [NOTHING, NOTHING, light, HEAD, eyes, BASE, NOTHING, NOTHING]
 
 /** Draw rows of pixels in half as many rows of text, two pixels in each character */
 export function pixels(rows: string[], colors: Record<string, string>): Part[][] {
@@ -47,38 +49,41 @@ type Sign = Part[][]
 
 /** Write a word in a bubble that comes out of the body */
 function bubble(word: string, color: string, backgroundColor: string, tail = '#767676'): Sign {
-  return [[plain(' '), { text: word.padEnd(4), color, backgroundColor, isBold: true }], [{ text: '°', color: tail }]]
+  return [[], [plain(' '), { text: word.padEnd(4), color, backgroundColor, isBold: true }], [{ text: '°', color: tail }]]
 }
 
-/** Give the rows of pixels of the body and what is written beside it */
+/** Give the rows of pixels of the body, centered in the height of the cards, and what is written beside it */
 function scene(pose: Pose, frame: number): { body: string[]; colors: Record<string, string>; sign: Sign } {
   if (pose === 'works') {
     // The eyes follow the letters it writes
     const word = `${'code'.slice(0, frame + 1)}${frame < 3 ? '▌' : ''}`
     return {
-      body: [LIGHT_ON, HEAD, frame < 2 ? EYES_LEFT : EYES_RIGHT, ...COMPUTER],
+      body: [NOTHING, LIGHT_ON, HEAD, frame < 2 ? EYES_LEFT : EYES_RIGHT, ...COMPUTER, NOTHING],
       colors: { ...COLORS, ...COMPUTER_COLORS },
       sign: bubble(word, '#7fd77f', '#3a3a3a'),
     }
   }
   if (pose === 'thinks') {
-    const body = [frame % 4 < 2 ? LIGHT_ON : LIGHT_OFF, HEAD, frame < 4 ? EYES_RIGHT : EYES_LEFT, ...BASE]
+    const body = standing(frame % 4 < 2 ? LIGHT_ON : LIGHT_OFF, frame < 4 ? EYES_RIGHT : EYES_LEFT)
     return { body, colors: COLORS, sign: bubble('·'.repeat((frame + 1) % 4), '#ffffff', '#4e4e4e') }
   }
   if (pose === 'needsYou') {
     // The second frame is a small jump, one pixel up
-    const body = frame === 1 ? [HEAD, EYES, ...BASE, NOTHING] : [frame === 2 ? LIGHT_OFF : LIGHT_ON, HEAD, EYES, ...BASE]
+    const still = standing(frame === 2 ? LIGHT_OFF : LIGHT_ON, EYES)
+    const body = frame === 1 ? [...still.slice(1), NOTHING] : still
     return { body, colors: COLORS, sign: bubble('hey!', '#262626', '#ffd74c', '#ffd74c') }
   }
-  const letter = (text: string, from: number): Part[] => (frame < from ? [] : [{ text, color: '#8a8a8a', isBold: true }])
+  // Each letter is born beside the head and climbs away, one after another
+  const letter = (text: string, from: number, color: string): Part[] =>
+    frame < from || frame >= from + 3 ? [] : [{ text, color, isBold: true }]
   return {
-    body: [LIGHT_OFF, HEAD, EYES, ...BASE],
+    body: standing(LIGHT_OFF, EYES),
     colors: { ...COLORS, ...ASLEEP_COLORS },
-    sign: [letter('   Z', 2), letter('  z', 1), letter(' z', 0)],
+    sign: [letter('  Z', 2, '#8a8a8a'), letter(' z', 1, '#a8a8a8'), letter('z', 0, '#d0d0d0')],
   }
 }
 
-/** Draw the companion in a pose, in three rows of text */
+/** Draw the companion in a pose, in four rows of text */
 export function companion(pose: Pose, frame: number): Part[][] {
   const { body, colors, sign } = scene(pose, frame)
   return pixels(body, colors).map((row, i) => {

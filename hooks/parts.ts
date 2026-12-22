@@ -1,5 +1,5 @@
 /** A piece of a row drawn in one style */
-export type Part = { text: string; color?: string; backgroundColor?: string; isBold?: boolean; isDim?: boolean }
+export type Part = { text: string; color?: string; backgroundColor?: string; isBold?: boolean; isDim?: boolean; isInverse?: boolean }
 
 const WIDE = /\p{Emoji_Presentation}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/u
 
@@ -22,7 +22,8 @@ export function joined(row: Part[]): Part[] {
       last?.color === part.color &&
       last?.backgroundColor === part.backgroundColor &&
       last?.isBold === part.isBold &&
-      last?.isDim === part.isDim
+      last?.isDim === part.isDim &&
+      last?.isInverse === part.isInverse
     if (last && isSame) last.text += part.text
     else if (part.text !== '') parts.push({ ...part })
   }

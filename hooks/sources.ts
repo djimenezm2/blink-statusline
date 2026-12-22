@@ -5,7 +5,7 @@ import {
   busyBetween, MACHINE_COMMANDS, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings,
 } from './machine'
 import type { Ticks } from './machine'
-import { folderName, modelName, parseGit, savedEffort } from './session'
+import { folderName, modelName, parseGit, savedEffort, shortPath } from './session'
 import { choicesFrom, DEFAULTS } from './styles'
 import type { Choices, Percents, View } from '../types'
 
@@ -22,7 +22,7 @@ const limitOf = (usage: Awaited<ReturnType<EngineInterface['session']['usage']>>
   usage.rateLimits.find(one => one.kind === kind)
 
 /** Read the figures Claude Code already has about the session */
-async function readSession($: EngineInterface) {
+async function readSession($: EngineInterface, home: string | undefined) {
   const [usage, id, cwd, root, now] = await Promise.all([
     $.session.usage(), $.session.model(), $.session.cwd(), $.session.root(), $.clock.now(),
   ])
@@ -33,6 +33,7 @@ async function readSession($: EngineInterface) {
   return {
     model: modelName(id),
     folder: folderName(cwd, root),
+    path: shortPath(cwd, home),
     seconds: wholeMinutes((now - usage.startedAt) / 1000),
     cost: usage.cost?.usd ?? 0,
     percents: {
@@ -133,7 +134,10 @@ function wholePercents(percents: { [key in keyof Percents]: number | undefined }
  * and never twice at the same time
  */
 export async function createReader($: EngineInterface) {
-  const [{ platform }, usageFolder] = await Promise.all([$.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR')])
+  const [{ platform }, usageFolder, unixHome, windowsHome] = await Promise.all([
+    $.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR'), $.env.get('HOME'), $.env.get('USERPROFILE'),
+  ])
+  const home = (platform === 'windows' ? windowsHome : unixHome) ?? unixHome
   const history: NonNullable<View['history']> = { cpu: [], ram: [] }
   let choices = await $.store.get('choices').then(choicesFrom, () => DEFAULTS)
   const running = new Set<string>()
@@ -182,7 +186,7 @@ export async function createReader($: EngineInterface) {
     async read(): Promise<View> {
       startSlowReadings()
       calls += 1
-      const session = await readSession($)
+      const session = await readSession($, home)
       if (last && session.model !== last.model) effortInUse = undefined
       if (last && session.folder !== last.folder) branch = undefined
       last = session

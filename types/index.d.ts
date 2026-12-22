@@ -22,6 +22,8 @@ export type View = Choices & {
   effort?: string
   isFast: boolean
   folder: string
+  /** The whole folder, which starts with ~ inside the home of the person */
+  path: string
   /** The branch, null outside a repository and absent until it is read */
   branch?: Branch | null
   /** How long the session has been open */

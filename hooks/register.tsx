@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { ElementConstructor, EngineInterface, Register, TextProps } from 'claude-code'
 
-import { cards } from './cards'
+import { cards, folderStrip } from './cards'
 import { companion } from './companion'
 import type { Pose } from './companion'
 import { figureRow, hasDivider, ROWS, textRow, WIDTH } from './greeting'
@@ -36,6 +36,14 @@ function move($: EngineInterface, mover: ReturnType<typeof createCompanion>, to:
   mover.take(to, every, next => void update($, companionOnScreen, () => next))
 }
 
+/** Draw the parts of a row */
+const draw = (row: Part[], Text: ElementConstructor<TextProps>) =>
+  joined(row).map(part => (
+    <Text color={part.color} backgroundColor={part.backgroundColor} bold={part.isBold} dimColor={part.isDim} inverse={part.isInverse}>
+      {part.text}
+    </Text>
+  ))
+
 export const register: Register = on => {
   const greeter = createGreeter(() => follower.refill())
   const follower = createFollower(greeter.isPlaying)
@@ -46,6 +54,7 @@ export const register: Register = on => {
   let sleepTimer: { cancel: () => void } | undefined
   const choices = () => reader?.choices() ?? DEFAULTS
   let version = ''
+  let areCardsDrawn = false
   let reader: Awaited<ReturnType<typeof createReader>> | undefined
 
   on('session.start', async ($, e, next) => {
@@ -111,11 +120,25 @@ export const register: Register = on => {
     return { text: 'Hello!' }
   })
 
+  // The folder of the cards has a row of its own over the prompt, outside the status line
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const view = await read($, figures)
+    if (!view || !areCardsDrawn || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    return <Box>{draw(folderStrip(view, e.props.bodyColumns), Text)}</Box>
+  })
+
   on('ui.render', { component: 'StatusLine' }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
     const { columns, maxRows } = e.props
     const frame = await read($, frameOnScreen)
     const view = await read($, figures)
+
+    // Nothing is drawn until the first figures are known
+    const width = columns - 2 * MARGIN
+    const { pose, frame: step } = await read($, companionOnScreen)
+    const inCards = view?.style === 'cards' ? cards(view, width, maxRows, companion(pose, step)) : undefined
+    areCardsDrawn = inCards !== undefined
 
     let rows: Part[][]
     if (frame !== null && maxRows >= ROWS && columns >= WIDTH) {
@@ -123,31 +146,12 @@ export const register: Register = on => {
       rows = Array.from({ length: ROWS }, (_, row) => [
         margin,
         ...figureRow(frame, row),
-        dim(hasDivider(frame, row) ? '│  ' : '   '),
+        dim(hasDivider(frame, row) ? ' │ ' : '   '),
         ...textRow(frame, row, version),
       ])
     } else {
-      // Nothing is drawn until the first figures are known
-      const width = columns - 2 * MARGIN
-      if (view?.style === 'cards') {
-        const { pose, frame } = await read($, companionOnScreen)
-        rows = cards(view, width, maxRows, companion(pose, frame))
-      } else {
-        rows = view ? layout(view, width, maxRows) : []
-      }
+      rows = inCards ?? (view ? layout(view, width, maxRows) : [])
     }
-    return (
-      <Box flexDirection="column">
-        {rows.map(row => (
-          <Box>
-            {joined(row).map(part => (
-              <Text color={part.color} backgroundColor={part.backgroundColor} bold={part.isBold} dimColor={part.isDim}>
-                {part.text}
-              </Text>
-            ))}
-          </Box>
-        ))}
-      </Box>
-    )
+    return <Box flexDirection="column">{rows.map(row => <Box>{draw(row, Text)}</Box>)}</Box>
   })
 }
