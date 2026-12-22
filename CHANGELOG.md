@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.2.0...v1.3.0) (2026-12-22)
+
+
+### Features
+
+* put the folder over the prompt in the original style too ([#11](https://github.com/djimenezm2/claude-code-statusline/issues/11)) ([e224d01](https://github.com/djimenezm2/claude-code-statusline/commit/e224d016ee947e824491097a7088e07fdf6d1d8e))
+
 ## [1.2.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.1.0...v1.2.0) (2026-12-22)
 
 
