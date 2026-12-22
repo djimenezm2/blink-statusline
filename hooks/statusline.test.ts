@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { bar, stackedBar, uprightBar } from './bars'
 import { figureRow, FRAMES, ROWS, textRow } from './greeting'
-import { layout } from './layout'
+import { layout, shortTime } from './layout'
 import { busyBetween, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings } from './machine'
 import { slide } from './motion'
 import { joined, widthOf } from './parts'
@@ -237,4 +237,10 @@ test('the usage file tells when each plan limit starts over, and leaves it empty
   const both = await saved([{ kind: 'five_hour', percentUsed: 55, resetsAt: '2026-12-22T20:30:00Z' }, sevenDay])
   expect([both.five_hour_resets_at, both.seven_day_resets_at]).toEqual(['1797971400', '1798358400'])
   expect((await saved([sevenDay])).five_hour_resets_at).toBe('')
+})
+
+test('the last minute before a limit starts over is written as less than one', async () => {
+  expect([0, 59, 60, 7200, 388800].map(shortTime)).toEqual(['<1m', '<1m', '1m', '2h0m', '4d12h'])
+  const rows = layout({ ...VIEW, resets: { fiveHour: 30, sevenDay: 20 } }, 200, 5).map(text).join('')
+  expect(rows.split('↻ <1m').length).toBe(3)
 })

@@ -16,9 +16,10 @@ const DOT = dim(' · ')
 /** The lengths of the context bar and of the plan bars, from the longest to none */
 const BAR_LENGTHS = [[16, 12], [12, 8], [8, 6], [0, 0]] as const
 
-/** Write a time as 3d4h, 2h10m or 45m */
+/** Write a time as 3d4h, 2h10m, 45m or <1m */
 export function shortTime(seconds: number): string {
   const minutes = Math.floor(Math.max(0, seconds) / 60)
+  if (minutes === 0) return '<1m'
   const hours = Math.floor(minutes / 60)
   if (hours >= 24) return `${Math.floor(hours / 24)}d${hours % 24}h`
   return hours > 0 ? `${hours}h${minutes % 60}m` : `${minutes}m`

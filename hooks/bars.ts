@@ -51,12 +51,12 @@ export function stackedBar(percent: number): Part[] {
 }
 
 /** How many readings a chart shows */
-export const CHART_LENGTH = 12
+export const CHART_LENGTH = 20
 
-/** Draw the last readings of a figure as a line of upright bars, the newest at the end and spaces before the first */
+/** Draw the last readings of a figure as upright bars side by side, the newest at the end and empty ones before the first */
 export function chart(percents: number[]): Part[] {
   const shown = percents.slice(-CHART_LENGTH)
-  return [plain(' '.repeat(CHART_LENGTH - shown.length)), ...shown.map(percent => ({ text: HEIGHTS[Math.max(1, stepsInUse(percent, 8))]!, color: levelOf(percent).color }))]
+  return [...Array<number>(CHART_LENGTH - shown.length).fill(0), ...shown].flatMap(uprightBar)
 }
 
 /** Write a percentage in its color, with spaces after it up to the given width, which is the one of "100%" by default */

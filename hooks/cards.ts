@@ -28,12 +28,12 @@ const label = (text: string): Part => ({ text, color: '#8a8a8a' })
 const strong = (text: string): Part => ({ text, color: '#e4e4e4', isBold: true })
 const space = (columns: number): Part => plain(' '.repeat(Math.max(0, columns)))
 
-/** Paint two rows as a card of the given width, or as wide as its widest row */
-function paint(rows: Card, color: string, width = 0): Card {
-  const inside = Math.max(width - 2, ...rows.map(widthOf))
-  return rows.map(row =>
+/** Paint two rows as a card of the given width, or as wide as its widest row, with a free row between them if asked */
+function paint([top, bottom]: Card, color: string, { width = 0, hasGap = false }): Part[][] {
+  const inside = Math.max(width - 2, widthOf(top), widthOf(bottom))
+  return [top, ...(hasGap ? [[]] : []), bottom].map(row =>
     [plain(' '), ...row, space(inside - widthOf(row) + 1)].map(part => ({ ...part, backgroundColor: part.backgroundColor ?? color })),
-  ) as Card
+  )
 }
 
 /** Write one text at each end of both rows, with the right ones aligned */
@@ -96,15 +96,16 @@ function pathRow(view: View): Part[] {
   return [{ text: view.folder, isBold: true }, ...(view.branch === undefined ? [] : [label(' · '), ...branchOf(view)])]
 }
 
-const beside = (blocks: Card[]): Part[][] =>
-  [0, 1].map(row => blocks.flatMap((block, i) => (i === 0 ? block[row]! : [plain(' '), ...block[row]!])))
+/** Place blocks with the same number of rows side by side */
+const beside = (blocks: Part[][][]): Part[][] =>
+  blocks[0]!.map((_, row) => blocks.flatMap((block, i) => (i === 0 ? block[row]! : [plain(' '), ...block[row]!])))
 
 /** Place the cards in pairs, one pair under the other, with both columns aligned */
 function stacked(blocks: { rows: Card; color: string }[]): Part[][] {
   const widths = [0, 1].map(column =>
     Math.max(0, ...blocks.filter((_, i) => i % 2 === column).map(({ rows }) => 2 + Math.max(...rows.map(widthOf)))),
   )
-  const painted = blocks.map(({ rows, color }, i) => paint(rows, color, widths[i % 2]))
+  const painted = blocks.map(({ rows, color }, i) => paint(rows, color, { width: widths[i % 2] }))
   return Array.from({ length: Math.ceil(painted.length / 2) }, (_, i) => beside(painted.slice(2 * i, 2 * i + 2))).flat()
 }
 
@@ -112,9 +113,11 @@ function stacked(blocks: { rows: Card; color: string }[]): Part[][] {
  * Place every card in the first form that fits the given columns and rows
  *
  * A folder that fits has its card beside the others, or under them in a narrow terminal, and a long one takes a first
- * row of its own. The bars get shorter first and the companion leaves last, before the cards go one under the other
+ * row of its own. The bars get shorter first and the companion leaves last, before the cards go one under the other.
+ * Cards in one line have a free row between their figures when the terminal gives enough rows, and only then there is
+ * room for the companion
  */
-export function cards(view: View, width: number, maxRows: number, companion: Card): Part[][] {
+export function cards(view: View, width: number, maxRows: number, companion: Part[][]): Part[][] {
   const folder: Card = [[strong(view.folder)], branchOf(view)]
   const path = pathRow(withShortFolder(view, width, pathRow))
   const isShort = Math.max(...folder.map(widthOf)) + 2 <= LONGEST_FOLDER_CARD
@@ -128,8 +131,11 @@ export function cards(view: View, width: number, maxRows: number, companion: Car
     ]
     return blocks.filter((block): block is { rows: Card; color: string } => block.rows !== undefined)
   }
-  const inRow = (size: Size, hasFolder: boolean, hasCompanion = view.hasCompanion) =>
-    beside([...(hasCompanion ? [companion] : []), ...blocksOf(size, hasFolder).map(({ rows, color }) => paint(rows, color))])
+  const inLine = (size: Size, hasFolder: boolean, hasCompanion = view.hasCompanion) => {
+    const hasGap = maxRows >= (hasFolder ? 3 : 4)
+    const painted = blocksOf(size, hasFolder).map(({ rows, color }) => paint(rows, color, { hasGap }))
+    return beside([...(hasCompanion && hasGap ? [companion] : []), ...painted])
+  }
   const inPairs = (size: Size, hasFolder: boolean) => {
     const [model, limits, ...rest] = blocksOf(size, hasFolder)
     // The machine goes under the model and the folder under the plan limits
@@ -140,15 +146,15 @@ export function cards(view: View, width: number, maxRows: number, companion: Car
   const smallest = SIZES.at(-1)!
   const forms = isShort
     ? [
-        ...SIZES.map(size => () => inRow(size, true)),
-        () => inRow(smallest, true, false),
+        ...SIZES.map(size => () => inLine(size, true)),
+        () => inLine(smallest, true, false),
         ...SIZES.map(size => () => inPairs(size, true)),
       ]
     : [
-        () => inRow(largest!, true),
-        () => [path, ...inRow(largest!, false)],
-        ...smaller.map(size => () => [path, ...inRow(size, false)]),
-        () => [path, ...inRow(smallest, false, false)],
+        () => inLine(largest!, true),
+        () => [path, ...inLine(largest!, false)],
+        ...smaller.map(size => () => [path, ...inLine(size, false)]),
+        () => [path, ...inLine(smallest, false, false)],
         ...SIZES.map(size => () => [path, ...inPairs(size, false)]),
       ]
   for (const form of forms) {
