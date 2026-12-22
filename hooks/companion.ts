@@ -7,7 +7,7 @@ export type Pose = 'works' | 'thinks' | 'needsYou' | 'rests'
 
 /** The frames of each pose and the milliseconds each one lasts */
 export const POSES: Record<Pose, { frames: number; ms: number }> = {
-  works: { frames: 4, ms: 450 },
+  works: { frames: 8, ms: 300 },
   thinks: { frames: 8, ms: 450 },
   needsYou: { frames: 4, ms: 450 },
   rests: { frames: 7, ms: 900 },
@@ -25,9 +25,13 @@ const EYES_LEFT = '.MEMEMM.'
 const EYES_RIGHT = '.MMEMEM.'
 const BASE = '.MMMMMM.'
 const NOTHING = '........'
-/** The back of the computer, which covers the lower half of the body */
-const COMPUTER = ['.KKKKKK.', '.KKooKK.', 'kkkkkkkk']
-const COMPUTER_COLORS = { K: '#8a8a8a', k: '#5f5f5f', o: '#d0d0d0' }
+/** The hands on an open computer seen from the side, first with the left one down and then the right one */
+const TYPING = [
+  ['.MMMMMM.M..K.', '.MMMMMMD...K.', '.DDDDDDoKKKK.'],
+  ['.MMMMMMD...K.', '.MMMMMM.M..K.', '.DDDDDDKoKKK.'],
+]
+/** The computer and the key that a hand presses */
+const COMPUTER_COLORS = { K: '#8a8a8a', o: '#d0d0d0' }
 const ASLEEP_COLORS = { L: COLORS.D!, M: COLORS.D!, E: COLORS.M! }
 
 /** Place the body without the computer, two pixels from the top */
@@ -44,7 +48,7 @@ export function pixels(rows: string[], colors: Record<string, string>): Part[][]
   )
 }
 
-/** What is written beside the body in each row, from the top */
+/** What is written over the place beside the body in each row, from the top */
 type Sign = Part[][]
 
 /** Write a word in a bubble that comes out of the body */
@@ -55,12 +59,14 @@ function bubble(word: string, color: string, backgroundColor: string, tail = '#7
 /** Give the rows of pixels of the body, centered in the height of the cards, and what is written beside it */
 function scene(pose: Pose, frame: number): { body: string[]; colors: Record<string, string>; sign: Sign } {
   if (pose === 'works') {
-    // The eyes follow the letters it writes
-    const word = `${'code'.slice(0, frame + 1)}${frame < 3 ? '▌' : ''}`
+    // Each letter takes one press of each hand
+    const letters = Math.floor(frame / 2) + 1
+    const word = `${'code'.slice(0, letters)}${letters < 4 ? '▌' : ''}`
     return {
-      body: [NOTHING, LIGHT_ON, HEAD, frame < 2 ? EYES_LEFT : EYES_RIGHT, ...COMPUTER, NOTHING],
+      body: [NOTHING, LIGHT_ON, HEAD, `${EYES_RIGHT}...K.`, ...TYPING[frame % 2]!, NOTHING],
       colors: { ...COLORS, ...COMPUTER_COLORS },
-      sign: bubble(word, '#7fd77f', '#3a3a3a'),
+      // The bubble goes one row higher to leave the place to the computer
+      sign: bubble(word, '#7fd77f', '#3a3a3a').slice(1),
     }
   }
   if (pose === 'thinks') {
@@ -86,9 +92,9 @@ function scene(pose: Pose, frame: number): { body: string[]; colors: Record<stri
 /** Draw the companion in a pose, in four rows of text */
 export function companion(pose: Pose, frame: number): Part[][] {
   const { body, colors, sign } = scene(pose, frame)
-  return pixels(body, colors).map((row, i) => {
+  return pixels(body.map(row => row.padEnd(COMPANION_WIDTH, '.')), colors).map((row, i) => {
     const beside = sign[i] ?? []
     const width = beside.reduce((columns, part) => columns + part.text.length, 0)
-    return [...row, ...beside, plain(' '.repeat(SIGN_WIDTH - width))]
+    return [...row.slice(0, BODY_WIDTH), ...beside, ...row.slice(BODY_WIDTH + width)]
   })
 }

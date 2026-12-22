@@ -23,6 +23,10 @@ export function slide(shown: Percents, target: Percents): Percents {
 /** Give the same percentages at zero */
 const emptied = (percents: Percents): Percents => Object.fromEntries(Object.keys(percents).map(key => [key, 0]))
 
+/** Keep only the percentages with the given names */
+const only = (keys: (keyof Percents)[], percents: Percents): Percents =>
+  Object.fromEntries(Object.entries(percents).filter(([key]) => keys.includes(key as keyof Percents)))
+
 /** Make the player of the greeting, which shows every frame in order and then calls the given function */
 export function createGreeter(whenOver: () => void) {
   let timer: { cancel: () => void } | undefined
@@ -90,6 +94,8 @@ export function createFollower(isHidden: () => boolean) {
         if (!target) return
         // The bars wait where they are while they are hidden, or empty when they were not drawn yet
         percents = isHidden() ? { ...emptied(target.percents), ...percents } : slide(percents, target.percents)
+        // In the cards the processor and the memory go with their charts, which change once in each reading
+        if (target.style === 'cards' && !isHidden()) percents = { ...percents, ...only(['cpu', 'ram'], target.percents) }
         const view = { ...target, percents }
         const text = JSON.stringify(view)
         if (text !== drawn) show(view)

@@ -1,4 +1,5 @@
 import { cardBar, CHART_LENGTH, chart, lowBar, percentText } from './bars'
+import { COMPANION_WIDTH } from './companion'
 import { ACCENT, branchCounts, limitTextWidth, shortTime, withShortFolder } from './layout'
 import { plain, widthOf } from './parts'
 import type { Part } from './parts'
@@ -104,26 +105,27 @@ const beside = (blocks: Part[][][]): Part[][] =>
   Array.from({ length: CARD_ROWS }, (_, row) => blocks.flatMap((block, i) => (i === 0 ? block[row]! : [plain(' '), ...block[row]!])))
 
 /**
- * Place the companion and every card side by side, or give undefined when they do not fit in the given columns and rows
+ * Place every card side by side and tell whether the companion fits beside them, or give undefined when the cards do
+ * not fit in the given columns and rows
  *
  * In a narrower terminal the charts get shorter first and then the companion leaves
  */
-export function cards(view: View, width: number, maxRows: number, companion: Part[][]): Part[][] | undefined {
+export function fitCards(view: View, width: number, maxRows: number): { rows: Part[][]; hasCompanion: boolean } | undefined {
   if (maxRows < CARD_ROWS) return undefined
   const [model, limits] = [modelRows(view), limitRows(view)]
   const form = (chartLength: number, hasCompanion: boolean) => {
     const machine = machineRows(view, chartLength)
-    return beside([
-      ...(hasCompanion ? [companion] : []),
+    const rows = beside([
       paint(model, LIGHT_CARD),
       ...(limits ? [paint(limits, DARK_CARD)] : []),
       ...(machine ? [paint(machine, DARK_CARD)] : []),
     ])
+    const columns = widthOf(rows[0]!) + (hasCompanion ? COMPANION_WIDTH + 1 : 0)
+    return columns <= width ? { rows, hasCompanion } : undefined
   }
-  const forms = [
-    form(CHART_LENGTH, view.hasCompanion),
-    form(SHORT_CHART_LENGTH, view.hasCompanion),
-    form(SHORT_CHART_LENGTH, false),
-  ]
-  return forms.find(rows => rows.every(row => widthOf(row) <= width))
+  return form(CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, false)
 }
+
+/** Draw the companion at the left of the cards when it fits beside them */
+export const withCompanion = ({ rows, hasCompanion }: { rows: Part[][]; hasCompanion: boolean }, companion: Part[][]): Part[][] =>
+  hasCompanion ? beside([companion, rows]) : rows

@@ -14,7 +14,7 @@ import type { Percents, View } from '../types'
 const PERCENTS = { context: 42, fiveHour: 61, sevenDay: 80, ram: 23, swap: 0, cpu: 45, disk: 49 }
 const VIEW: View = {
   style: 'original', hasCompanion: true,
-  model: 'Opus 5.6', effort: 'high', isFast: false, folder: 'app', path: '~/dev/app', seconds: 7800, cost: 12.5,
+  model: 'Opus 5.6', effort: 'high', isFast: false, isStill: false, folder: 'app', path: '~/dev/app', seconds: 7800, cost: 12.5,
   percents: PERCENTS, resets: { fiveHour: 7230, sevenDay: 400000 },
 }
 const BRANCH = { name: 'feature/a-rather-long-branch-name', staged: 1200, modified: 3, untracked: 27000 }
@@ -150,6 +150,18 @@ test('the folder is known while the greeting plays, and the bars wait empty unti
   expect(shown[1]!.percents.sevenDay).toBe(32)
 })
 
+test('the processor and the memory of the cards change at once, together with their charts', async () => {
+  const ticks: (() => void)[] = []
+  const shown: View[] = []
+  createFollower(() => false).start((_, tick) => (ticks.push(tick), { cancel: () => {} }), async () => ({ ...VIEW, style: 'cards' }), view => void shown.push(view))
+  await new Promise<void>(resolve => resolve())
+  await new Promise<void>(resolve => resolve())
+  ticks[1]!()
+  const { cpu, ram, disk } = shown[0]!.percents
+  expect([cpu, ram]).toEqual([45, 23])
+  expect(disk! < 49).toBe(true)
+})
+
 test('the effort is known from the settings before the first message', async () => {
   const settings = { effortLevel: 'low', modelSettings: { 'claude-opus-5-6': { effortLevel: 'high' } } }
   expect(savedEffort(settings, 'claude-opus-5-6[1m]')).toBe('high')
@@ -171,7 +183,7 @@ test('a row keeps its text when its pieces are joined', async () => {
 })
 
 /** Make a stand-in for Claude Code on Linux whose model, folder and Git answers the test can change */
-function fakeEngine(state: { model: string; cwd: string; git: () => Promise<{ stdout: string }> }) {
+function fakeEngine(state: { model: string; cwd: string; git: () => Promise<{ stdout: string; stderr?: string }> }) {
   const engine = {
     session: {
       info: async () => ({ platform: 'linux' }),
@@ -212,13 +224,24 @@ test('the branch of a folder is not shown beside another folder', async () => {
 })
 
 test('a folder outside a repository is told apart from one not read yet', async () => {
-  let answer = (_: { stdout: string }) => {}
-  const git = () => new Promise<{ stdout: string }>(resolve => (answer = resolve))
+  let answer = (_: { stdout: string; stderr: string }) => {}
+  const git = () => new Promise<{ stdout: string; stderr: string }>(resolve => (answer = resolve))
   const reader = await createReader(fakeEngine({ model: 'claude-opus-5-6', cwd: '/a', git }))
   expect((await reader.read()).branch).toBe(undefined)
-  answer({ stdout: '' })
+  answer({ stdout: '', stderr: 'fatal: not a git repository' })
   await reader.read()
   expect((await reader.read()).branch).toBe(null)
+})
+
+test('a folder Git cannot read is not taken for one outside a repository', async () => {
+  const branchAfter = async (stderr: string) => {
+    const git = async () => ({ stdout: '', stderr, exitCode: 128 })
+    const reader = await createReader(fakeEngine({ model: 'claude-opus-5-6', cwd: '/a', git }))
+    await reader.read()
+    return (await reader.read()).branch
+  }
+  expect(await branchAfter('fatal: not a git repository (or any of the parent directories): .git')).toBe(null)
+  expect(await branchAfter("fatal: detected dubious ownership in repository at '/a'")).toBe(undefined)
 })
 
 test('a folder that does not fit takes a first row of its own and the bars keep their length', async () => {

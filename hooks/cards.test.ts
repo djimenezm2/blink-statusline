@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { chart } from './bars'
-import { cards, folderStrip, isFolderRowFree } from './cards'
+import { fitCards, folderStrip, isFolderRowFree, withCompanion } from './cards'
 import { companion, COMPANION_WIDTH, POSES } from './companion'
 import type { Pose } from './companion'
 import { createCompanion } from './motion'
@@ -11,7 +11,7 @@ import { askedOf, STYLES } from './styles'
 import type { View } from '../types'
 
 const VIEW: View = {
-  style: 'cards', hasCompanion: true, model: 'Opus 5.6', effort: 'high', isFast: false, folder: 'my-app', path: '~/dev/my-app', seconds: 7800, cost: 12.5,
+  style: 'cards', hasCompanion: true, model: 'Opus 5.6', effort: 'high', isFast: false, isStill: false, folder: 'my-app', path: '~/dev/my-app', seconds: 7800, cost: 12.5,
   branch: { name: 'main', staged: 2, modified: 5, untracked: 1 },
   percents: { context: 31, fiveHour: 40, sevenDay: 88, ram: 53, swap: 19, cpu: 41, disk: 49 },
   resets: { fiveHour: 4200, sevenDay: 388800 },
@@ -19,6 +19,10 @@ const VIEW: View = {
 }
 const { fiveHour, ...ONE_LIMIT } = VIEW.percents
 const PET = companion('rests', 0)
+const cards = (view: View, width: number, maxRows: number, pet: Part[][]) => {
+  const fit = fitCards(view, width, maxRows)
+  return fit && withCompanion(fit, pet)
+}
 const text = (row: Part[]) => row.map(part => part.text).join('')
 const drawn = (view: View, width = 160, maxRows = 5) => (cards(view, width, maxRows, PET) ?? []).map(text)
 
@@ -115,7 +119,7 @@ test('the companion has every pose in four rows of the same width, and stands in
     const body = companion(pose, 0).map(row => text(row).slice(0, 8).trim() !== '')
     expect(body).toEqual([false, true, true, false])
   }
-  expect(text(companion('works', 3)[1]!)).toContain('code')
+  expect(text(companion('works', 6)[0]!)).toContain('code')
   expect(text(companion('needsYou', 0)[1]!)).toContain('hey!')
 })
 
@@ -124,6 +128,20 @@ test('the letters of its sleep are born beside it and climb one after another', 
   expect([0, 1, 2, 3, 4, 5].map(letters)).toEqual([
     ['', '', 'z'], ['', ' z', 'z'], ['  Z', ' z', 'z'], ['  Z', ' z', ''], ['  Z', '', ''], ['', '', ''],
   ])
+})
+
+test('the companion types with one hand and then the other, and each one lights its key', async () => {
+  const [hands, keys] = [2, 3].map(row => [0, 1].map(frame => companion('works', frame)[row]!.slice(7, 9)))
+  const [left, right] = [hands![0]!, hands![1]!]
+  expect(left.map(part => part.text)).toEqual(['▄', '▀'])
+  expect(right.map(part => part.text)).toEqual(['▀', '▄'])
+  // Each hand keeps its own color
+  expect(left[0]!.color).toBe(right[0]!.color)
+  expect(left[1]!.color).toBe(right[1]!.color)
+  expect(left[0]!.color === left[1]!.color).toBe(false)
+  const [pressed, idle] = [keys![0]![0]!.color, keys![0]![1]!.color]
+  expect(pressed === idle).toBe(false)
+  expect(keys![1]!.map(part => part.color)).toEqual([idle, pressed])
 })
 
 test('the companion never has more than one timer, and none while it is off', async () => {

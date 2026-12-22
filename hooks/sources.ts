@@ -10,7 +10,7 @@ import { choicesFrom, DEFAULTS } from './styles'
 import type { Choices, Percents, View } from '../types'
 
 type Machine = Pick<Percents, 'ram' | 'swap' | 'cpu' | 'disk'>
-type Settings = Pick<View, 'effort' | 'isFast'>
+type Settings = Pick<View, 'effort' | 'isFast' | 'isStill'>
 
 let ticks: Ticks | undefined
 
@@ -45,19 +45,20 @@ async function readSession($: EngineInterface, home: string | undefined) {
   }
 }
 
-/** Read the effort and the fast mode the settings name, before the first message tells the one in use */
+/** Read the fast mode, whether the person asked for less motion, and the effort before the first message tells the one in use */
 async function readSettings($: EngineInterface): Promise<Settings> {
   const [settings, id, fixed] = await Promise.all([
     $.settings.read(), $.session.model(), $.env.get('CLAUDE_CODE_EFFORT_LEVEL'),
   ])
-  return { effort: fixed ?? savedEffort(settings, id), isFast: settings.fastMode === true }
+  return { effort: fixed ?? savedEffort(settings, id), isFast: settings.fastMode === true, isStill: settings.prefersReducedMotion === true }
 }
 
-/** Read the branch and the changed files of the folder, or undefined outside a repository */
+/** Read the branch and the changed files of the folder, null outside a repository and undefined when Git cannot tell */
 async function readBranch($: EngineInterface): Promise<View['branch']> {
   const argv = ['git', '--no-optional-locks', 'status', '--porcelain=v1', '--branch', '--untracked-files=all']
-  const { stdout } = await $.process.run(argv, { cwd: await $.session.cwd(), timeoutMs: 5000 })
-  return parseGit(stdout)
+  // The messages of Git are asked for in English to recognize the one it gives outside a repository
+  const { stdout, stderr } = await $.process.run(argv, { cwd: await $.session.cwd(), env: { LC_ALL: 'C' }, timeoutMs: 5000 })
+  return parseGit(stdout) ?? (stderr.includes('not a git repository') ? null : undefined)
 }
 
 /** Turn a reading of /proc into figures, with the processor busy since the reading before */
@@ -121,6 +122,11 @@ async function saveUsage($: EngineInterface, folder: string): Promise<void> {
   await $.fs.rename(`${folder}/${session}.json.tmp`, `${folder}/${session}.json`)
 }
 
+/** Read the choices saved for every session of the computer */
+export async function readChoices($: EngineInterface): Promise<Choices> {
+  return choicesFrom(await $.store.get('choices'))
+}
+
 /** Drop the percentages not known yet and round the rest to the whole ones on screen */
 function wholePercents(percents: { [key in keyof Percents]: number | undefined }): Percents {
   const known = Object.entries(percents).filter(([, percent]) => percent !== undefined)
@@ -139,12 +145,12 @@ export async function createReader($: EngineInterface) {
   ])
   const home = (platform === 'windows' ? windowsHome : unixHome) ?? unixHome
   const history: NonNullable<View['history']> = { cpu: [], ram: [] }
-  let choices = await $.store.get('choices').then(choicesFrom, () => DEFAULTS)
+  let choices = await readChoices($).catch(() => DEFAULTS)
   const running = new Set<string>()
   let calls = 0
   let last: { model: string; folder: string } | undefined
   let effortInUse: string | undefined
-  let settings: Settings = { isFast: false }
+  let settings: Settings = { isFast: false, isStill: false }
   let branch: View['branch']
   let machine: Machine = {}
   let disk: number | undefined
@@ -163,8 +169,8 @@ export async function createReader($: EngineInterface) {
     }
     if (platform !== 'windows') apart('disk', 30, async () => (disk = await readDisk($, platform)))
     // The choices can change in another session
-    apart('choices', 3, async () => (choices = choicesFrom(await $.store.get('choices'))))
-    apart('branch', 5, async () => (branch = (await readBranch($)) ?? null))
+    apart('choices', 3, async () => (choices = await readChoices($)))
+    apart('branch', 5, async () => (branch = await readBranch($)))
     apart('settings', 5, async () => {
       const read = await readSettings($)
       // A level chosen after the last message counts from now on
@@ -178,11 +184,8 @@ export async function createReader($: EngineInterface) {
     /** Keep the effort of the last message, or undefined when its model has none */
     noteEffort: (effort: string | undefined) => (effortInUse = effort),
     choices: () => choices,
-    /** Save a choice for every session of the computer */
-    async choose(chosen: Partial<Choices>) {
-      choices = { ...choices, ...chosen }
-      await $.store.set('choices', choices)
-    },
+    /** Use some choices from now on, without waiting to read them again */
+    noteChoices: (chosen: Choices) => (choices = chosen),
     async read(): Promise<View> {
       startSlowReadings()
       calls += 1
