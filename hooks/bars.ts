@@ -20,27 +20,33 @@ function levelOf(percent: number): Level {
   return whole >= 90 ? RED_LEVEL : whole >= 70 ? YELLOW_LEVEL : GREEN_LEVEL
 }
 
-/** Draw a bar of the given length, where the tip is the cell being filled and there is none at 0% nor at 100% */
+/** Give how many steps of a bar are in use, the nearest to the percentage, with none only at 0% and all only at 100% */
+function stepsInUse(percent: number, steps: number): number {
+  if (percent <= 0) return 0
+  if (percent >= 100) return steps
+  return Math.min(steps - 1, Math.max(1, Math.round((percent / 100) * steps)))
+}
+
+/** Draw a bar of the given length, where the tip is the last cell in use and there is none at 0% nor at 100% */
 export function bar(percent: number, length: number): Part[] {
   const { color, tip } = levelOf(percent)
-  const reached = Math.ceil((Math.min(100, percent) / 100) * length)
+  const used = stepsInUse(percent, length)
   const tips = percent > 0 && percent < 100 ? 1 : 0
   return [
-    { text: '▆'.repeat(reached - tips), color },
+    { text: '▆'.repeat(used - tips), color },
     { text: '▆'.repeat(tips), color: tip },
-    { text: '▆'.repeat(length - reached), color: FREE },
+    { text: '▆'.repeat(length - used), color: FREE },
   ]
 }
 
 /** Draw an upright bar one character wide, at the nearest eighth of its height */
 export function uprightBar(percent: number): Part[] {
-  const height = Math.round((Math.min(100, percent) / 100) * 8)
-  return [{ text: HEIGHTS[height]!, color: levelOf(percent).color, backgroundColor: FREE }]
+  return [{ text: HEIGHTS[stepsInUse(percent, 8)]!, color: levelOf(percent).color, backgroundColor: FREE }]
 }
 
 /** Draw an upright bar as tall as the lying ones, which leaves a gap to the bar on the row above */
 export function stackedBar(percent: number): Part[] {
-  const height = Math.round((Math.min(100, percent) / 100) * 6)
+  const height = stepsInUse(percent, 6)
   return [height === 0 ? { text: '▁', color: FREE } : { text: HEIGHTS[height]!, color: levelOf(percent).color }]
 }
 

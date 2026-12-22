@@ -49,20 +49,24 @@ test('figures Claude Code does not have yet are left out', async () => {
   expect(rows.join('')).not.toContain('cpu')
 })
 
-test('every bar has a tip on the cell being filled, except when empty or full', async () => {
+test('every bar ends with its tip at the cell nearest to the percentage and is full only at 100%', async () => {
   for (const length of [6, 8, 12, 16]) {
     for (let percent = 0; percent <= 100; percent += 1) {
       const [used, tip, free] = bar(percent, length).map(part => part.text.length)
-      expect(used! + tip! + free!).toBe(length)
+      const end = used! + tip!
+      expect(end + free!).toBe(length)
       expect(tip).toBe(percent === 0 || percent === 100 ? 0 : 1)
-      const filled = (percent / 100) * length
-      expect(used! <= filled && filled <= used! + tip! + 1e-9).toBe(true)
+      expect(end === length).toBe(percent === 100)
+      const isInside = percent > 50 / length && percent < 100 - 150 / length
+      if (isInside) expect(Math.abs(end - (percent / 100) * length) <= 0.5 + 1e-9).toBe(true)
     }
   }
+  expect(bar(95, 12).map(part => part.text.length)).toEqual([10, 1, 1])
 })
 
 test('an upright bar rises in eighths', async () => {
-  expect([0, 12, 50, 88, 100].map(percent => text(uprightBar(percent))).join('')).toBe(' ▁▄▇█')
+  expect([0, 1, 12, 50, 88, 99, 100].map(percent => text(uprightBar(percent))).join('')).toBe(' ▁▁▄▇▇█')
+  expect([0, 1, 50, 99, 100].map(percent => text(stackedBar(percent))).join('')).toBe('▁▁▃▅▆')
 })
 
 test('bars on neighboring rows never touch', async () => {
