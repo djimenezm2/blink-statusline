@@ -1,7 +1,7 @@
 import { cardBar, CHART_LENGTH, chart, lowBar, percentText } from './bars'
 import { COMPANION_WIDTH } from './companion'
 import { limitTextWidth, shortTime } from './layout'
-import { ACCENT, CARD, label, onCard, plain, widthOf } from './parts'
+import { ACCENT, CARD, cutEnd, label, onCard, plain, widthOf } from './parts'
 import type { Part } from './parts'
 import type { View } from '../types'
 
@@ -12,6 +12,11 @@ const CONTEXT_LENGTH = 10
 const LIMIT_LENGTH = 12
 const SHORT_CHART_LENGTH = 10
 const LIMITS = [['5h', 'fiveHour'], ['7d', 'sevenDay']] as const
+
+/** The columns the names of the session and the computer keep when they are cut, and the ones between them and the cards */
+const SHORTEST_SESSION = 6
+const SHORTEST_COMPUTER = 12
+const NAMES_GAP = 2
 
 /** How many rows the cards take, two of figures between two of padding */
 const CARD_ROWS = 4
@@ -70,6 +75,21 @@ function machineRows({ percents, history }: View, chartLength: number): Card | u
   return rows.some(row => row.length > 0) ? rows : undefined
 }
 
+/** Write the name of the session and the one of the computer, cutting the session first, or undefined where their starts do not fit */
+function namesRow({ session, computer }: View, width: number): Part[] | undefined {
+  const [sessionWidth, computerWidth] = [session, computer].map(name => widthOf([plain(name ?? '')])) as [number, number]
+  const divider = session && computer ? [label(' │ ')] : []
+  const room = width - widthOf(divider)
+  const sessionRoom = Math.min(sessionWidth, Math.max(Math.min(sessionWidth, SHORTEST_SESSION), room - computerWidth))
+  const computerRoom = room - sessionRoom
+  if (computerRoom < Math.min(computerWidth, SHORTEST_COMPUTER)) return undefined
+  return [
+    ...(session ? [{ text: cutEnd(session, sessionRoom), color: ACCENT, isBold: true }] : []),
+    ...divider,
+    ...(computer ? [label(cutEnd(computer, computerRoom))] : []),
+  ]
+}
+
 /** Place blocks with the same number of rows side by side */
 const beside = (blocks: Part[][][]): Part[][] =>
   Array.from({ length: CARD_ROWS }, (_, row) => blocks.flatMap((block, i) => (i === 0 ? block[row]! : [plain(' '), ...block[row]!])))
@@ -78,22 +98,30 @@ const beside = (blocks: Part[][][]): Part[][] =>
  * Place every card side by side and tell whether the companion fits beside them, or give undefined when the cards do
  * not fit in the given columns and rows
  *
- * In a narrower terminal the charts get shorter first and then the companion leaves
+ * The names of the session and the computer go over them at the right edge. In a narrower terminal the names are cut
+ * first, then the charts get shorter, then the companion leaves and at last the names
  */
 export function fitCards(view: View, width: number, maxRows: number): { rows: Part[][]; hasCompanion: boolean } | undefined {
   if (maxRows < CARD_ROWS) return undefined
   const [model, limits] = [modelRows(view), limitRows(view)]
-  const form = (chartLength: number, hasCompanion: boolean) => {
+  const hasNames = view.session !== undefined || view.computer !== undefined
+  const form = (chartLength: number, hasCompanion: boolean, isNamed = hasNames) => {
     const machine = machineRows(view, chartLength)
     const rows = beside([
       paint(model),
       ...(limits ? [paint(limits)] : []),
       ...(machine ? [paint(machine)] : []),
     ])
-    const columns = widthOf(rows[0]!) + (hasCompanion ? COMPANION_WIDTH + 1 : 0)
-    return columns <= width ? { rows, hasCompanion } : undefined
+    const free = width - widthOf(rows[0]!) - (hasCompanion ? COMPANION_WIDTH + 1 : 0)
+    if (free < 0) return undefined
+    if (!isNamed) return { rows, hasCompanion }
+    const names = namesRow(view, free - NAMES_GAP)
+    if (!names) return undefined
+    const [edge, ...others] = rows as [Part[], ...Part[][]]
+    return { rows: [[...edge, space(free - widthOf(names)), ...names], ...others.map(row => [...row, space(free)])], hasCompanion }
   }
-  return form(CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, false)
+  return form(CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, false) ??
+    form(SHORT_CHART_LENGTH, false, false)
 }
 
 /** Draw the companion at the left of the cards when it fits beside them */

@@ -107,7 +107,7 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The cards take four rows. In a narrower terminal their charts show ten seconds, then Blink leaves, and under about 95 columns the original style is drawn.
+The cards take four rows and the whole width of the terminal, with the name of the session and the one of the computer at the top right, such as `Payments │ office-desktop`. In a narrower terminal the names are cut first, then the charts show ten seconds, then Blink leaves and then the names. Under about 95 columns the original style is drawn.
 
 In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
 
@@ -152,6 +152,8 @@ Rules to save:
 ## Privacy
 
 The status line reads everything on your computer and sends nothing anywhere.
+
+The name of the session is read from the files Claude Code keeps about the open sessions in `~/.claude/sessions`. A session without a name there shows only the name of the computer.
 
 The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` is set, as described above. Only then the email and the organization of your account are read from `.claude.json`, the file where Claude Code keeps your sign-in, and written in those files to tell your accounts apart. The status line does not show them or send them anywhere, but what Claude reads from those files becomes part of its conversation. The status line also checks whether the variables that sign in with a token, a key or another provider are set, and does not keep or show their values.
 

@@ -26,6 +26,14 @@ export function widthOf(parts: Part[]): number {
   return [...text].reduce((columns, letter) => columns + (WIDE.test(letter) ? 2 : 1), 0)
 }
 
+/** Cut the end of a text that takes more than the given columns */
+export function cutEnd(text: string, columns: number): string {
+  if (widthOf([plain(text)]) <= columns) return text
+  const letters = [...text]
+  while (letters.length > 0 && widthOf([plain(letters.join(''))]) > columns - 1) letters.pop()
+  return `${letters.join('')}…`
+}
+
 /** Join neighbors drawn the same way, so a row is drawn with few elements */
 export function joined(row: Part[]): Part[] {
   const parts: Part[] = []

@@ -25,6 +25,10 @@ export type Percents = Partial<Record<'context' | 'fiveHour' | 'sevenDay' | 'ram
 /** Everything the status line shows */
 export type View = Choices & {
   model: string
+  /** The name of the session, absent when it has none */
+  session?: string
+  /** The name of the computer, absent until it is read */
+  computer?: string
   effort?: string
   isFast: boolean
   /** Whether the person asked for less motion */
