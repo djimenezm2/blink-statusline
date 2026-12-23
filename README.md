@@ -117,6 +117,8 @@ When `prefersReducedMotion` is on in the settings, sessions open without the gre
 
 The status line can save your plan limits in files, so Claude reads them instead of asking you to run `/usage`. Ask Claude to set it up with this section.
 
+With those files every session shows the newest limits any session of its account received, so a session you left open is up to date too. Sessions in different accounts never mix. After you change to an account without figures yet, the limits stay empty until its first message. A session that signs in with a token, a key or another provider shows only its own.
+
 Steps for Claude:
 
 1. Create the folder `~/.local/state/claude-usage` and set `CLAUDE_STATUSLINE_USAGE_DIR` to its absolute path under `env` in `~/.claude/settings.json`, keeping everything else in the file.
@@ -124,9 +126,10 @@ Steps for Claude:
 
 Rules to save:
 
-- The status line writes `<session>.json` in that folder every 10 seconds, one file per open session, with `five_hour_pct`, `five_hour_resets_at`, `seven_day_pct`, `seven_day_resets_at`, `model`, `session` and `written_at`. The times are in seconds since 1970, and a limit the account does not have is empty.
+- The status line writes `<session>.json` in that folder every 10 seconds, one file per open session, with `five_hour_pct`, `five_hour_resets_at`, `seven_day_pct`, `seven_day_resets_at`, `model`, `session`, `account`, `organization`, `received_at` and `written_at`. The times are in seconds since 1970, and a limit the account does not have is empty.
 - Read those files to know how much of the plan is used, and never ask the person to run `/usage`.
-- Use only files written in the last 10 minutes whose reset is still ahead, and take the highest percentage among them. A session that is not in use keeps writing an old figure.
+- `account` is the email the limits belong to and `received_at` is when they arrived. For each `account` and `organization` use the file with the newest `received_at` whose reset is still ahead, also when its percentage is lower. `written_at` only tells that the session is open.
+- A file with an empty `account` has limits from an unknown account, so use it only when no other file has them.
 - The figures belong to the account, so other sessions move them too. When one goes down, look at which session and model wrote it before explaining it.
 - Read them before and after launching agents or long work, and tell the person the change.
 - When the person allows work up to a percentage, it is the figure the limit reaches and not that many points more. At that figure start nothing new and let what is running finish.
@@ -135,7 +138,7 @@ Rules to save:
 
 Everything is read on your computer and nothing is sent anywhere.
 
-The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` names an existing folder, as described above.
+The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` names an existing folder, as described above. Only then the email and the organization of your account are read from `.claude.json`, the file where Claude Code keeps your sign-in, and written in those files to tell your accounts apart. They are not shown and never leave your computer. The status line also checks whether `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_AUTH_TOKEN` is set, and does not keep or show its value.
 
 ## Uninstall
 

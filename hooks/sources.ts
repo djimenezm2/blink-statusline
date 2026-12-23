@@ -7,6 +7,8 @@ import {
 import type { Ticks } from './machine'
 import { modelName, parseGit, savedEffort, shortPath } from './session'
 import { choicesFrom, DEFAULTS } from './styles'
+import { createSharedLimits, limitsOf } from './usage'
+import type { Limits } from './usage'
 import type { Choices, Percents, View } from '../types'
 
 type Machine = Pick<Percents, 'ram' | 'swap' | 'cpu' | 'disk'>
@@ -17,30 +19,20 @@ let ticks: Ticks | undefined
 /** Drop the seconds of a time that is shown in minutes */
 const wholeMinutes = (seconds: number) => (seconds < 60 ? Math.floor(seconds) : Math.floor(seconds / 60) * 60)
 
-/** Find a plan limit by its kind, or undefined when Claude Code does not send it */
-const limitOf = (usage: Awaited<ReturnType<EngineInterface['session']['usage']>>, kind: string) =>
-  usage.rateLimits.find(one => one.kind === kind)
-
 /** Read the figures Claude Code already has about the session */
-async function readSession($: EngineInterface, home: string | undefined) {
+async function readSession($: EngineInterface, home: string | undefined, choose: (limits: Limits) => Limits) {
   const [usage, id, cwd, now] = await Promise.all([
     $.session.usage(), $.session.model(), $.session.cwd(), $.clock.now(),
   ])
-  const left = (kind: string) => {
-    const resetsAt = limitOf(usage, kind)?.resetsAt
-    return resetsAt ? wholeMinutes((Date.parse(resetsAt) - now) / 1000) : undefined
-  }
+  const limits = choose(limitsOf(usage))
+  const left = (resetsAt: number | undefined) => (resetsAt === undefined ? undefined : wholeMinutes(resetsAt - now / 1000))
   return {
     model: modelName(id),
     path: shortPath(cwd, home),
     seconds: wholeMinutes((now - usage.startedAt) / 1000),
     cost: usage.cost?.usd ?? 0,
-    percents: {
-      context: usage.context.percent,
-      fiveHour: limitOf(usage, 'five_hour')?.percentUsed,
-      sevenDay: limitOf(usage, 'seven_day')?.percentUsed,
-    },
-    resets: { fiveHour: left('five_hour'), sevenDay: left('seven_day') },
+    percents: { context: usage.context.percent, ...limits.percents },
+    resets: { fiveHour: left(limits.resetsAt.fiveHour), sevenDay: left(limits.resetsAt.sevenDay) },
   }
 }
 
@@ -92,35 +84,6 @@ async function readDisk($: EngineInterface, platform: string | undefined): Promi
   return parseDisk((await $.process.run(['df', '-P', path], { timeoutMs: 5000 })).stdout)
 }
 
-/**
- * Save the plan limits for other tools in one file per session of the given folder
- *
- *     {"five_hour_pct":"55","five_hour_resets_at":"1797971400","seven_day_pct":"80",
- *      "seven_day_resets_at":"1798358400","model":"claude-opus-5-6","session":"a92361c3","written_at":1797960772}
- */
-async function saveUsage($: EngineInterface, folder: string): Promise<void> {
-  const [usage, session, model, now] = await Promise.all([
-    $.session.usage(), $.session.id(), $.session.model(), $.clock.now(),
-  ])
-  const whole = (value: number | undefined) => (value === undefined ? '' : String(Math.round(value)))
-  const resetOf = (kind: string) => {
-    const resetsAt = limitOf(usage, kind)?.resetsAt
-    return resetsAt ? whole(Date.parse(resetsAt) / 1000) : ''
-  }
-  const text = JSON.stringify({
-    five_hour_pct: whole(limitOf(usage, 'five_hour')?.percentUsed),
-    five_hour_resets_at: resetOf('five_hour'),
-    seven_day_pct: whole(limitOf(usage, 'seven_day')?.percentUsed),
-    seven_day_resets_at: resetOf('seven_day'),
-    model,
-    session,
-    written_at: Math.floor(now / 1000),
-  })
-  // The file is written under another name and then renamed, so it always appears whole
-  await $.fs.write(`${folder}/${session}.json.tmp`, `${text}\n`)
-  await $.fs.rename(`${folder}/${session}.json.tmp`, `${folder}/${session}.json`)
-}
-
 /** Read the choices saved for every session of the computer */
 export async function readChoices($: EngineInterface): Promise<Choices> {
   return choicesFrom(await $.store.get('choices'))
@@ -141,10 +104,11 @@ function wholePercents(percents: { [key in keyof Percents]: number | undefined }
  * Whether the person asked for less motion is given, and read again with the rest of the settings
  */
 export async function createReader($: EngineInterface, isStill = false) {
-  const [{ platform }, usageFolder, unixHome, windowsHome] = await Promise.all([
-    $.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR'), $.env.get('HOME'), $.env.get('USERPROFILE'),
+  const [{ platform }, usageFolder, unixHome, windowsHome, configFolder] = await Promise.all([
+    $.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR'), $.env.get('HOME'), $.env.get('USERPROFILE'), $.env.get('CLAUDE_CONFIG_DIR'),
   ])
   const home = (platform === 'windows' ? windowsHome : unixHome) ?? unixHome
+  const shared = usageFolder ? await createSharedLimits($, usageFolder, `${configFolder || home}/.claude.json`) : undefined
   const history: NonNullable<View['history']> = { cpu: [], ram: [] }
   let choices = await readChoices($).catch(() => DEFAULTS)
   const running = new Set<string>()
@@ -178,18 +142,20 @@ export async function createReader($: EngineInterface, isStill = false) {
       if (read.effort !== settings.effort) effortInUse = undefined
       settings = read
     })
-    if (usageFolder) apart('usage', 10, () => saveUsage($, usageFolder))
+    if (shared) apart('usage', 10, () => shared.sync())
   }
 
   return {
     /** Keep the effort of the last message, or undefined when its model has none */
     noteEffort: (effort: string | undefined) => (effortInUse = effort),
+    /** Note that a message is sent, and give what to call when it ends, with whether an answer came */
+    startStep: () => shared?.startStep() ?? (async (_isAnswered: boolean) => {}),
     /** Use some choices from now on, without waiting to read them again */
     noteChoices: (chosen: Choices) => (choices = chosen),
     async read(): Promise<View> {
       startSlowReadings()
       calls += 1
-      const session = await readSession($, home)
+      const session = await readSession($, home, limits => shared?.choose(limits) ?? limits)
       if (last && session.model !== last.model) effortInUse = undefined
       if (last && session.path !== last.path) branch = undefined
       last = session
