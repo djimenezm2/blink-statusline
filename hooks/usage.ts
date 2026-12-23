@@ -15,8 +15,29 @@ type Report = { limits: Limits; account: Account; receivedAt: number }
 
 const NO_LIMITS: Limits = { percents: {}, resetsAt: {} }
 
+/** Where the files of the sessions are, and whether the folder belongs to this plugin */
+type Folder = { path: string; isOwn: boolean }
+
 /** How long the file of a closed session still counts */
 const RECENT_MS = 24 * 60 * 60 * 1000
+/** How long it is kept in the folder of this plugin */
+const KEPT_MS = 15 * 24 * 60 * 60 * 1000
+
+/** Tell where the plan limits are saved, which is the data folder of this plugin unless the person chose another */
+export async function usageFolder($: EngineInterface): Promise<Folder> {
+  const chosen = await $.env.get('CLAUDE_STATUSLINE_USAGE_DIR')
+  if (chosen) return { path: chosen, isOwn: false }
+  return { path: `${(await $.process.hookEnv()).CLAUDE_PLUGIN_DATA}/usage`, isOwn: true }
+}
+
+/** Remove from the folder of this plugin the files nobody wrote for some time, and leave any other folder as it is */
+async function removeOld($: EngineInterface, { path, isOwn }: Folder, keptMs: number) {
+  if (!isOwn) return
+  const now = await $.clock.now()
+  const old = (await $.fs.list(path)).filter(({ name, mtimeMs }) => /\.json(\.tmp)?$/.test(name) && now - mtimeMs >= keptMs)
+  // Another session can remove the same file first
+  await Promise.all(old.map(({ name }) => $.fs.remove(`${path}/${name}`).catch(() => {})))
+}
 
 const isSame = (one: Account | undefined, other: Account | undefined) =>
   one !== undefined && one.email === other?.email && one.organization === other.organization
@@ -127,7 +148,8 @@ async function save($: EngineInterface, folder: string, limits: Limits, report: 
  *
  * The limits already known at the start are saved without an account, because they can be from another one
  */
-export async function createSharedLimits($: EngineInterface, folder: string, signInPath: string) {
+export async function createSharedLimits($: EngineInterface, place: Folder, signInPath: string) {
+  const folder = place.path
   const [tokens, otherWays] = await Promise.all([
     Promise.all([$.env.get('CLAUDE_CODE_OAUTH_TOKEN'), $.env.get('ANTHROPIC_AUTH_TOKEN')]),
     Promise.all([
@@ -144,6 +166,8 @@ export async function createSharedLimits($: EngineInterface, folder: string, sig
   let latest = NO_LIMITS
   let lastSeen: string | undefined
   let isReady = false
+  let isClean = false
+  let isCleared = false
   /** Whether the session uses the plan, which a key or another provider leaves in doubt until the first limits arrive */
   let isOnPlan = !otherWays.some(Boolean)
 
@@ -197,8 +221,21 @@ export async function createSharedLimits($: EngineInterface, folder: string, sig
       // The session may have been open before, with limits that arrived then
       own ??= reports.get(`${await $.session.id()}.json`)?.report
       isReady = true
+      isCleared = false
       const report = isShared() ? own : undefined
       await save($, folder, report?.limits ?? latest, report)
+      if (!isClean) await removeOld($, place, KEPT_MS)
+      isClean = true
+    },
+    /** Forget what is known while the saving is off, as in a session that just opened, and remove every file the first time */
+    async clear() {
+      // A message in progress can still bring limits after the first time
+      isReady = false
+      own = lastSeen = account = undefined
+      reports.clear()
+      if (isCleared) return
+      isCleared = true
+      await removeOld($, place, 0)
     },
   }
 }

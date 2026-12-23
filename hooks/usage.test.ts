@@ -16,6 +16,8 @@ function computer() {
   const files = new Map<string, { text: string; mtimeMs: number }>()
   const reads: string[] = []
   const failing = new Set<string>()
+  let choices: object | undefined
+  let hasData = true
   let now = Date.parse('2026-12-23T00:00:00Z')
 
   const put = (path: string, text: string, hoursAgo = 0) => void files.set(path, { text, mtimeMs: now - hoursAgo * 3_600_000 })
@@ -47,8 +49,11 @@ function computer() {
       env: { get: async (name: string) => variables[name] },
       clock: { now: async () => now },
       settings: { read: async () => ({}) },
-      store: { get: async () => undefined },
-      process: { run: async () => ({ stdout: '', stderr: '' }) },
+      store: { get: async () => choices },
+      process: { run: async () => ({ stdout: '', stderr: '' }), hookEnv: async () => {
+        if (!hasData) throw new Error('EACCES')
+        return { CLAUDE_PLUGIN_DATA: '/data' }
+      } },
       fs: {
         read: async (path: string) => {
           reads.push(path)
@@ -56,8 +61,9 @@ function computer() {
           return file(path).text
         },
         stat: async (path: string) => ({ ...file(path), size: file(path).text.length }),
-        list: async () => [...files].filter(([path]) => path.startsWith(`${FOLDER}/`))
-          .map(([path, { text, mtimeMs }]) => ({ name: path.slice(FOLDER.length + 1), kind: 'file', size: text.length, mtimeMs, isLink: false })),
+        remove: async (path: string) => void files.delete(path),
+        list: async (folder: string) => [...files].filter(([path]) => path.startsWith(`${folder}/`))
+          .map(([path, { text, mtimeMs }]) => ({ name: path.slice(folder.length + 1), kind: 'file', size: text.length, mtimeMs, isLink: false })),
         write: async (path: string, text: string) => put(path, text),
         rename: async (from: string, to: string) => {
           put(to, file(from).text)
@@ -94,7 +100,8 @@ function computer() {
     }
     return { after, ask, cancel, fail, receive: (value: number) => void (rateLimits = limitsAt(value)) }
   }
-  return { open, logIn, seed, saved, put, reads, failOnce: (path: string) => void failing.add(path) }
+  const names = (folder: string) => [...files.keys()].filter(path => path.startsWith(`${folder}/`)).map(path => path.slice(folder.length + 1))
+  return { open, logIn, seed, saved, put, reads, names, breakData: () => void (hasData = false), choose: (chosen: object) => void (choices = chosen), failOnce: (path: string) => void failing.add(path) }
 }
 
 test('a session without new messages shows the figure another session of its account received', async () => {
@@ -273,12 +280,16 @@ test('a session signed in with a token, or whose answers bring no figure, shows 
   expect(await key.after(2)).toBe(undefined)
 })
 
-test('the file of the sign-in is read again only when it changed, and never without the folder', async () => {
-  const { open, logIn, reads } = computer()
+test('the file of the sign-in is read again only when it changed, and never once the saving is off', async () => {
+  const { open, logIn, reads, choose } = computer()
   logIn(ACCOUNTS.work)
   const timesRead = () => reads.filter(path => path === LOGIN).length
-  await (await open('without', 5, { CLAUDE_STATUSLINE_USAGE_DIR: '' })).after(30)
+  choose({ savesUsage: false })
+  const off = await open('off', 5)
+  await off.ask(6)
+  await off.after(30)
   expect(timesRead()).toBe(0)
+  choose({})
   const session = await open('with')
   await session.after(60)
   expect(timesRead()).toBe(1)
@@ -296,4 +307,92 @@ test('files that cannot be understood or were left long ago are skipped', async 
   const [good, now] = [saved('good'), saved('good').written_at]
   put(`${FOLDER}/closed.json`, JSON.stringify({ ...good, seven_day_pct: '77', received_at: now }), 25)
   expect(await (await open('idle')).after(12)).toBe(8)
+})
+
+test('without a folder of the person the limits are saved in the one of the plugin, where old files are removed', async () => {
+  const { open, logIn, names, put } = computer()
+  logIn(ACCOUNTS.work)
+  for (const folder of ['/data/usage', FOLDER]) {
+    put(`${folder}/old.json`, '{}', 15 * 24)
+    put(`${folder}/recent.json`, '{}', 14 * 24)
+    put(`${folder}/notes.txt`, '', 90 * 24)
+  }
+  await (await open('mine', 5, { CLAUDE_STATUSLINE_USAGE_DIR: '' })).after(12)
+  expect(names('/data/usage').sort()).toEqual(['mine.json', 'notes.txt', 'recent.json'])
+  // Nothing is removed from the folder of the person
+  await (await open('other', 5)).after(12)
+  expect(names(FOLDER).sort()).toEqual(['notes.txt', 'old.json', 'other.json', 'recent.json'])
+})
+
+test('once the saving is off every session shows its own limits and the files are gone', async () => {
+  const { open, logIn, names, choose } = computer()
+  const OWN = { CLAUDE_STATUSLINE_USAGE_DIR: '' }
+  logIn(ACCOUNTS.work)
+  const [one, two] = [await open('one', 5, OWN), await open('two', 7, OWN)]
+  await one.after(12)
+  await two.after(12)
+  await one.ask(42)
+  await one.after(12)
+  expect(await two.after(12)).toBe(42)
+  choose({ savesUsage: false })
+  await one.after(15)
+  expect(await two.after(15)).toBe(7)
+  await one.after(15)
+  expect(names('/data/usage')).toEqual([])
+  choose({ savesUsage: true })
+  await one.after(15)
+  expect(names('/data/usage')).toEqual(['one.json'])
+})
+
+test('the limits that arrived while the saving was off do not count as new once it is on again', async () => {
+  const { open, logIn, names, choose, saved } = computer()
+  logIn(ACCOUNTS.work)
+  const [one, two] = [await open('one', 5), await open('two', 5)]
+  await one.after(12)
+  await two.after(12)
+  choose({ savesUsage: false })
+  await one.after(15)
+  await two.after(15)
+  await one.ask(40)
+  await one.after(3600)
+  await two.ask(70)
+  await two.after(15)
+  // The account changes too, and the limits of the one before do not move to it
+  logIn(ACCOUNTS.home)
+  choose({})
+  await one.after(15)
+  await two.after(15)
+  expect([await one.after(12), await two.after(12)]).toEqual([undefined, undefined])
+  expect(names(FOLDER).map(name => saved(name.replace('.json', '')).account)).toEqual(['', ''])
+  await two.ask(12)
+  await two.after(12)
+  expect(await one.after(12)).toBe(12)
+})
+
+test('without the data folder of the plugin the session still shows its own limits', async () => {
+  const { open, logIn, breakData } = computer()
+  logIn(ACCOUNTS.work)
+  breakData()
+  const session = await open('one', 5, { CLAUDE_STATUSLINE_USAGE_DIR: '' })
+  expect(await session.after(12)).toBe(5)
+  await session.ask(9)
+  expect(await session.after(2)).toBe(9)
+})
+
+test('a message that ends after the saving is off leaves nothing for when it is on again', async () => {
+  const { open, logIn, choose } = computer()
+  logIn(ACCOUNTS.work)
+  const session = await open('one', 5)
+  await session.after(12)
+  // The answer comes a while after the saving is off
+  await session.ask(80, async () => {
+    choose({ savesUsage: false })
+    await session.after(15)
+  })
+  await session.ask(90)
+  await session.after(15)
+  logIn(ACCOUNTS.home)
+  choose({})
+  expect(await session.after(15)).toBe(undefined)
+  expect(await (await open('new')).after(12)).toBe(undefined)
 })

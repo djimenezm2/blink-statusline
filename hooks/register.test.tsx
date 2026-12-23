@@ -2,9 +2,10 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { fitCards } from './cards'
+import { COMMANDS } from './styles'
 import type { View } from '../types'
 
-const TYPED = { command: 'statusline', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 150 } } as const
+const TYPED = { command: 'blink', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 150 } } as const
 
 test('a style chosen in a session without a status line is saved', async ($, on) => {
   let saved: unknown
@@ -24,6 +25,8 @@ test('a style chosen in a session without a status line is saved', async ($, on)
 test('a city is chosen with the command, which tells the one it found, and stays when it is not found', async ($, on) => {
   let saved: unknown
   let isUp = true
+  let isAway = false
+  on('env.get', (_, e) => ({ value: isAway && e.name === 'SSH_CONNECTION' ? '10.0.0.1' : undefined }))
   on('store.get', () => ({ value: saved }))
   on('store.set', (_, e) => {
     saved = e.value
@@ -46,6 +49,11 @@ test('a city is chosen with the command, which tells the one it found, and stays
   isUp = false
   expect(await run('weather Lima')).toContain('did not answer')
   expect(saved).toEqual(chosen)
+  // Over SSH the connection is the one of the other computer, so nothing is asked
+  isUp = true
+  isAway = true
+  expect(await run('weather here')).toContain('Over SSH')
+  expect(saved).toEqual(chosen)
   // The other choices keep the city
   await run('icons nerd')
   expect(saved).toEqual({ ...(chosen as object), hasFontIcons: true })
@@ -60,6 +68,15 @@ test('a computer where nobody chose starts with the cards, and keeps the origina
   expect(await list()).toContain('● cards')
   saved = { style: 'original', hasCompanion: true }
   expect(await list()).toContain('● original')
+})
+
+test('the list of commands comes for anything that is not one', async $ => {
+  const list = (await $.command.run({ ...TYPED, args: '' })).text
+  expect((await $.command.run({ ...TYPED, args: 'nope' })).text).toBe(list)
+  for (const [command, about] of COMMANDS) {
+    expect(list).toContain(command)
+    expect(list).toContain(about)
+  }
 })
 
 test('a choice that cannot be saved is told', async ($, on) => {
@@ -87,7 +104,7 @@ const VIEW: View = {
   model: 'Opus 5.6', isFast: false, isStill: false, path: '~/code', branch: null, seconds: 480, cost: 0.53,
   resets: {}, percents: { context: 31 }, style: 'cards', hasCompanion: true,
 }
-const SURFACE = { plugin: 'statusline', surface: 'terminal', viewport: { columns: 150, rows: 40, isFullscreen: true } } as const
+const SURFACE = { plugin: 'blink-statusline', surface: 'terminal', viewport: { columns: 150, rows: 40, isFullscreen: true } } as const
 const LINE = { text: null, isManaged: false, isWorking: false, maxRows: 5, view: {} }
 const BAND = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 5, bodyColumns: 150, scroll: { offset: 0, bodyRows: 5 }, view: {} }
 

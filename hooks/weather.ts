@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Place, Sky } from '../types'
 
 const CITIES = 'https://geocoding-api.open-meteo.com/v1/search'
+const HERE = 'https://get.geojs.io/v1/ip/geo.json'
 const FORECAST = 'https://api.open-meteo.com/v1/forecast'
 
 /** The credit the service asks for */
@@ -31,7 +32,7 @@ export function skyOf(code: number, isDay: boolean): Sky {
 /** Ask the service something and give its answer, or reject when it refuses */
 async function ask($: EngineInterface, url: string, query: Record<string, string>) {
   const search = Object.entries(query).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&')
-  const { ok, status, text } = await $.http.fetch(`${url}?${search}`, { timeoutMs: 10_000 })
+  const { ok, status, text } = await $.http.fetch(search === '' ? url : `${url}?${search}`, { timeoutMs: 10_000 })
   if (!ok) throw new Error(`The weather service answered ${status}`)
   return JSON.parse(text)
 }
@@ -55,6 +56,13 @@ export async function findCity($: EngineInterface, name: string): Promise<{ plac
     if (similar) return { similar }
   }
   return {}
+}
+
+/** Find the city of the internet connection of this computer, or undefined when it is not known */
+export async function cityHere($: EngineInterface): Promise<Place | undefined> {
+  const { city, region, country, latitude, longitude, timezone } = await ask($, HERE, {})
+  const place = { city, region, country, latitude: Number(latitude), longitude: Number(longitude), timezone }
+  return city && timezone && Number.isFinite(place.latitude) && Number.isFinite(place.longitude) ? place : undefined
 }
 
 /** Write the whole name of a city */

@@ -1,5 +1,6 @@
 {
-  "name": "statusline",
+  "name": "blink-statusline",
+  "displayName": "Blink Status Line",
   "version": "1.8.0",
   "license": "MIT",
   "description": "A status line with the model, the context, the plan limits, the cost, the folder and the machine, with bars that move",
@@ -8,6 +9,6 @@
     "name": "David Jimenez",
     "url": "https://github.com/djimenezm2"
   },
-  "homepage": "https://github.com/djimenezm2/claude-code-statusline",
-  "repository": "https://github.com/djimenezm2/claude-code-statusline"
+  "homepage": "https://github.com/djimenezm2/blink-statusline",
+  "repository": "https://github.com/djimenezm2/blink-statusline"
 }
