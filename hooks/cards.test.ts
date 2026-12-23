@@ -53,11 +53,16 @@ test('a narrower terminal gets shorter charts first and then no companion', asyn
   expect(drawn({ ...VIEW, hasCompanion: false })[1]).toMatch(/^ Opus/)
 })
 
-test('the padding above and below a card is a quarter of a row', async () => {
+test('every card has the same color behind', async () => {
+  for (const row of cards({ ...VIEW, hasCompanion: false }, 160, 5, PET)!.slice(1, 3))
+    expect(new Set(row.filter(part => part.text.trim() !== '' && !/^[▁-█]+$/.test(part.text)).map(part => part.backgroundColor))).toEqual(new Set(['#303030']))
+})
+
+test('the padding is half a row that leaves the color of the terminal outside the card', async () => {
   const rows = cards({ ...VIEW, hasCompanion: false }, 160, 5, PET)!
-  expect(rows[0]![0]!.text).toMatch(/^▂+$/)
-  expect(rows[3]![0]!.text).toMatch(/^▆+$/)
-  expect([rows[0]![0]!.isInverse, rows[3]![0]!.isInverse]).toEqual([undefined, true])
+  expect(rows[0]![0]!.text).toMatch(/^▄+$/)
+  expect(rows[3]![0]!.text).toMatch(/^▀+$/)
+  expect([...rows[0]!, ...rows[3]!].every(part => part.backgroundColor === undefined)).toBe(true)
 })
 
 test('the bars of the machine have nothing behind and leave a gap to the ones above', async () => {
@@ -66,14 +71,14 @@ test('the bars of the machine have nothing behind and leave a gap to the ones ab
     const machine = row.slice(row.findIndex(part => /^(cpu|ram) $/.test(part.text)))
     const bars = machine.filter(part => /^[▁-█]$/.test(part.text))
     expect(bars.length).toBe(16)
-    expect(bars.every(part => part.text === '▆' && part.backgroundColor === '#262626')).toBe(true)
+    expect(bars.every(part => part.text === '▆' && part.backgroundColor === '#303030')).toBe(true)
   }
 })
 
 test('the bars of the plan limits leave a gap between them', async () => {
   const [, upper, lower] = cards(VIEW, 160, 5, PET)!
-  expect(upper!.some(part => /^▁+$/.test(part.text) && part.color === '#262626')).toBe(true)
-  expect(lower!.some(part => /^▇+$/.test(part.text) && part.backgroundColor === '#262626')).toBe(true)
+  expect(upper!.some(part => /^▁+$/.test(part.text) && part.color === '#303030')).toBe(true)
+  expect(lower!.some(part => /^▇+$/.test(part.text) && part.backgroundColor === '#303030')).toBe(true)
 })
 
 test('a chart shows the last fifteen readings and keeps its width while the first ones arrive', async () => {

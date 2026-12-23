@@ -78,7 +78,7 @@ function figuresIn(view: View, columns: number, maxRows: number): { rows: Part[]
 /** Draw the parts of a row */
 const draw = (row: Part[], Text: ElementConstructor<TextProps>) =>
   joined(row).map(part => (
-    <Text color={part.color} backgroundColor={part.backgroundColor} bold={part.isBold} dimColor={part.isDim} inverse={part.isInverse}>
+    <Text color={part.color} backgroundColor={part.backgroundColor} bold={part.isBold} dimColor={part.isDim}>
       {part.text}
     </Text>
   ))

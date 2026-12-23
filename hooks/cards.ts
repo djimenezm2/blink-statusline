@@ -1,14 +1,13 @@
 import { cardBar, CHART_LENGTH, chart, lowBar, percentText } from './bars'
 import { COMPANION_WIDTH } from './companion'
 import { limitTextWidth, shortTime } from './layout'
-import { ACCENT, label, LIGHT_CARD, onCard, plain, widthOf } from './parts'
+import { ACCENT, CARD, label, onCard, plain, widthOf } from './parts'
 import type { Part } from './parts'
 import type { View } from '../types'
 
 /** A block of color with two rows of figures */
 type Card = [Part[], Part[]]
 
-const DARK_CARD = '#262626'
 const CONTEXT_LENGTH = 10
 const LIMIT_LENGTH = 12
 const SHORT_CHART_LENGTH = 10
@@ -19,16 +18,15 @@ const CARD_ROWS = 4
 
 const space = (columns: number): Part => plain(' '.repeat(Math.max(0, columns)))
 
-/** Paint two rows as a card as wide as its widest one, with a quarter of a row of padding above and below */
-function paint(rows: Card, color: string): Part[][] {
+/** Paint two rows as a card as wide as its widest one, with half a row of padding above and below */
+function paint(rows: Card): Part[][] {
   const inside = Math.max(...rows.map(widthOf))
-  const [top, bottom] = rows.map(row => onCard([plain(' '), ...row, space(inside - widthOf(row) + 1)], color))
+  const [top, bottom] = rows.map(row => onCard([plain(' '), ...row, space(inside - widthOf(row) + 1)]))
   return [
-    [{ text: '▂'.repeat(inside + 2), color }],
+    [{ text: '▄'.repeat(inside + 2), color: CARD }],
     top!,
     bottom!,
-    // The colors are swapped, so the card is the upper quarter and the rest keeps the color of the terminal
-    [{ text: '▆'.repeat(inside + 2), color, isInverse: true }],
+    [{ text: '▀'.repeat(inside + 2), color: CARD }],
   ]
 }
 
@@ -41,7 +39,7 @@ function spread(left: Card, right: [Part, Part]): Card {
 /** Write the model over the context, with how long the session is open and what it cost at the right */
 function modelRows({ model, effort, isFast, seconds, cost, percents: { context } }: View): Card {
   const name = [{ text: model, color: ACCENT, isBold: true }, ...(effort ? [label(` ${effort}`)] : []), ...(isFast ? [label(' fast')] : [])]
-  const used = context === undefined ? [label('—')] : [...cardBar(context, CONTEXT_LENGTH, 'lower', true, LIGHT_CARD), plain(' '), ...percentText(context)]
+  const used = context === undefined ? [label('—')] : [...cardBar(context, CONTEXT_LENGTH, 'lower', true, CARD), plain(' '), ...percentText(context)]
   const time = seconds < 60 ? `${seconds}s` : shortTime(seconds)
   return spread([[...name, plain(' ')], [label('ctx '), ...used]], [label(`${time} up`), label(`$${cost.toFixed(2)}`)])
 }
@@ -50,7 +48,7 @@ function modelRows({ model, effort, isFast, seconds, cost, percents: { context }
 function limitRows({ percents, resets }: View): Card | undefined {
   const known = LIMITS.filter(([, key]) => percents[key] !== undefined)
   const rows = known.map(([name, key], i) => {
-    const drawn = cardBar(percents[key]!, LIMIT_LENGTH, i === 0 ? 'upper' : 'lower', known.length === 1, DARK_CARD)
+    const drawn = cardBar(percents[key]!, LIMIT_LENGTH, i === 0 ? 'upper' : 'lower', known.length === 1, CARD)
     return [label(`${name} `), ...drawn, plain(' '), ...percentText(percents[key]!, limitTextWidth(percents))]
   })
   const lefts = known.map(([, key]) => resets[key]).map(left => (left === undefined ? '' : shortTime(left)))
@@ -88,9 +86,9 @@ export function fitCards(view: View, width: number, maxRows: number): { rows: Pa
   const form = (chartLength: number, hasCompanion: boolean) => {
     const machine = machineRows(view, chartLength)
     const rows = beside([
-      paint(model, LIGHT_CARD),
-      ...(limits ? [paint(limits, DARK_CARD)] : []),
-      ...(machine ? [paint(machine, DARK_CARD)] : []),
+      paint(model),
+      ...(limits ? [paint(limits)] : []),
+      ...(machine ? [paint(machine)] : []),
     ])
     const columns = widthOf(rows[0]!) + (hasCompanion ? COMPANION_WIDTH + 1 : 0)
     return columns <= width ? { rows, hasCompanion } : undefined

@@ -1,5 +1,5 @@
 import { GREEN, YELLOW } from './bars'
-import { ACCENT, dim, label, LIGHT_CARD, onCard, plain, strong, widthOf } from './parts'
+import { ACCENT, dim, label, onCard, plain, strong, widthOf } from './parts'
 import type { Part } from './parts'
 import type { Branch, View } from '../types'
 
@@ -37,5 +37,5 @@ export function folderStrip(view: View, width: number): Part[] {
     const name = branch ? [{ text: branch.name, color: ACCENT }, ...branchCounts(branch)] : [label('not in a git repo')]
     return [plain(' '), strong(path), ...(branch === undefined ? [] : [label(' │ '), ...name]), plain(' ')]
   }
-  return onCard(rowOf(withShortFolder(view, width, rowOf)), LIGHT_CARD)
+  return onCard(rowOf(withShortFolder(view, width, rowOf)))
 }
