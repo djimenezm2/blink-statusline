@@ -49,6 +49,7 @@ const THOUGHT: Bubble = { row: 1, color: '#ffffff', backgroundColor: '#4e4e4e', 
 const CALL: Bubble = { row: 1, color: '#262626', backgroundColor: '#ffd74c', tail: '#ffd74c' }
 /** One row higher than the others, to leave the place to the computer */
 const CODE: Bubble = { row: 0, color: '#7fd77f', backgroundColor: '#3a3a3a', tail: '#767676' }
+const GREETING: Bubble = { row: 1, color: '#7fd77f', backgroundColor: '#3a3a3a', tail: '#767676' }
 const BUBBLE_WIDTH = 4
 
 /** What is written over the place beside the body in each row, from the top */
@@ -94,6 +95,8 @@ const WAKING_UP: Look[] = [
   { color: 0.4, eyes: 'oneOpen', hat: nightcap(0) }, { color: 0.45, eyes: 'shut', hat: nightcap(0) },
   { color: 0.6, hat: nightcap(0) }, { color: 0.75, hat: nightcap(1) }, { color: 0.9, hat: nightcap(2) }, {},
 ]
+/** The steps its greeting stays, which are two seconds */
+const GREETING_STEPS = 29
 /** Show every look with the light off for two steps */
 const slowly = (looks: Look[]) => looks.flatMap(look => Array<Look>(2).fill({ ...look, isLit: false }))
 
@@ -120,7 +123,11 @@ const MOVES: Record<NonNullable<Companion['move']>, Record<Pose, Look[]>> = {
       { isInTheAir: true, hands: WAVING[0], sign: bubble(CALL, '', 2) },
       { isInTheAir: true, hands: WAVING[1], sign: bubble(CALL, 'hey!') },
     ],
-    awake: [],
+    awake: [
+      ...[0, 1].map((width): Look => ({ sign: bubble(GREETING, '', width) })),
+      ...Array<Look>(GREETING_STEPS).fill({ sign: bubble(GREETING, 'hi!', 3) }),
+      ...[1, 0].map((width): Look => ({ sign: bubble(GREETING, '', width) })),
+    ],
     rests: slowly(FALLING_ASLEEP),
   },
   leaves: {

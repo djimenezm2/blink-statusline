@@ -146,6 +146,13 @@ test('the companion wakes up opening one eye, then both, and then its hat goes a
   expect(text(last[0]!).trim()).toBe('')
 })
 
+test('the companion says hi for two seconds after it wakes up', async () => {
+  const saying = Array.from({ length: ARRIVALS.awake }, (_, step) => text(companion('awake', step, 'arrives')[1]!).slice(8).trim())
+  expect(saying.at(-1)).toBe('')
+  expect(saying.filter(word => word === 'hi!').length * STEP_MS >= 2000).toBe(true)
+  expect(text(companion('awake', 0)[1]!).slice(8).trim()).toBe('')
+})
+
 test('the letters of its sleep are born beside it and climb one after another', async () => {
   const letters = (frame: number) => companion('rests', frame).slice(0, 3).map(row => text(row).slice(8).trimEnd())
   expect([0, 1, 2, 3, 4, 5].map(letters)).toEqual([
