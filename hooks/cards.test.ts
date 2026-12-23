@@ -2,13 +2,15 @@ import { expect, test } from 'claude-code/testing'
 
 import { chart } from './bars'
 import { fitCards, withCompanion } from './cards'
+import { ACT_MS, ACTS } from './acts'
+import type { Act } from './acts'
 import { ARRIVALS, companion, COMPANION_WIDTH, DEPARTURES, POSES, STEP_MS, TEXTS } from './companion'
 import type { Pose } from './companion'
-import { createCompanion } from './motion'
+import { createCompanion, PAUSE_MS } from './motion'
 import { widthOf } from './parts'
 import type { Part } from './parts'
 import { askedOf, STYLES } from './styles'
-import type { View } from '../types'
+import type { Companion, View } from '../types'
 
 const VIEW: View = {
   style: 'cards', hasCompanion: true, model: 'Opus 5.6', effort: 'high', isFast: false, isStill: false, path: '~/dev/my-app', seconds: 7800, cost: 12.5,
@@ -200,11 +202,23 @@ test('the companion changes its text each time it works, and keeps the one it ca
   expect(saidIn('needsYou').length).toBe(1)
 })
 
-test('the letters of its sleep are born beside it and climb one after another', async () => {
+test('the letters of its sleep come out of its head, each one lighting up while the one before goes out', async () => {
   const letters = (frame: number) => companion('rests', frame).slice(0, 3).map(row => text(row).slice(8).trimEnd())
-  expect([0, 1, 2, 3, 4, 5].map(letters)).toEqual([
-    ['', '', 'z'], ['', ' z', 'z'], ['  Z', ' z', 'z'], ['  Z', ' z', ''], ['  Z', '', ''], ['', '', ''],
+  expect(Array.from({ length: POSES.rests.frames }, (_, frame) => letters(frame))).toEqual([
+    ['', 'z', ''], ['', 'z', ''], [' z', 'z', ''], [' z Z', 'z', ''], [' z Z', '', ''], [' z Z', '', ''], ['   Z', '', ''], ['   Z', '', ''], ['', '', ''],
   ])
+  // No letter goes from nothing to its brightest color at once
+  const light = (frame: number) => companion('rests', frame)[1]!.find(part => part.text === 'z')?.color
+  expect([0, 1, 2, 3].map(light)).toEqual(['#4e4e4e', '#d0d0d0', '#8a8a8a', '#4e4e4e'])
+})
+
+test('everything the companion does while it is quiet stays in its place and ends where it began', async () => {
+  for (const act of Object.keys(ACTS) as Act[]) {
+    const frames = ACTS[act].map((_, frame) => companion('awake', frame, undefined, '', act))
+    expect(frames.every(rows => rows.length === 4 && rows.every(row => widthOf(row) === COMPANION_WIDTH))).toBe(true)
+    expect(new Set(frames.map(rows => JSON.stringify(rows))).size > 2).toBe(true)
+    expect(ACTS[act].at(-1)!.shift ?? 0).toBe(0)
+  }
 })
 
 test('the companion types with one hand and then the other, and each one lights its key', async () => {
@@ -263,6 +277,69 @@ function movedByHand() {
     finish: () => { while (!isOver) tick?.() },
   }
 }
+
+/** A quiet companion with a clock moved by hand, which tells what it shows and for how long */
+function quietCompanion(random = Math.random) {
+  let timer: { ms: number; tick: () => void } | undefined
+  const every = (ms: number, tick: () => void) => {
+    const own = (timer = { ms, tick })
+    return { cancel: () => void (timer === own && (timer = undefined)) }
+  }
+  const shown: Companion[] = []
+  const waits: number[] = []
+  const mover = createCompanion(random)
+  return {
+    shown,
+    waits,
+    goTo: (pose: Pose) => mover.take(pose, every, one => void shown.push(one)),
+    step: (times: number) => { for (let i = 0; i < times; i += 1) if (timer) { waits.push(timer.ms); timer.tick() } },
+  }
+}
+
+test('a quiet companion does things at random with a pause between them, and never the same surprise twice in a row', async () => {
+  const { shown, waits, goTo, step } = quietCompanion()
+  goTo('awake')
+  step(4000)
+  const done = shown.map(one => one.act).filter((act, i, all) => i === 0 || act !== all[i - 1])
+  // It stays still before and after each thing
+  expect(done.every((act, i) => (act === undefined) === (i % 2 === 0))).toBe(true)
+  const acts = done.filter(act => act !== undefined)
+  expect(new Set(acts).size).toBe(Object.keys(ACTS).length)
+  const surprises = acts.filter(act => act !== 'looks')
+  expect(surprises.some((act, i) => act === surprises[i - 1])).toBe(false)
+  expect(acts.some((act, i) => act === 'looks' && acts[i - 1] === 'looks')).toBe(false)
+  expect(acts.filter(act => act === 'looks').length > surprises.length / 5).toBe(true)
+  expect(new Set(waits)).toEqual(new Set([PAUSE_MS, ACT_MS]))
+})
+
+test('the companion greets when it wakes up, and not when it stops calling', async () => {
+  const greets = (from: Pose) => {
+    const { shown, goTo, step } = quietCompanion()
+    goTo(from)
+    goTo('awake')
+    step(DEPARTURES[from] + ARRIVALS.awake)
+    return shown.some(one => one.pose === 'awake' && one.move === 'arrives')
+  }
+  expect([greets('rests'), greets('needsYou')]).toEqual([true, false])
+})
+
+test('a companion called while it walks comes back step by step before it starts', async () => {
+  const { shown, goTo, step } = quietCompanion()
+  goTo('awake')
+  const shiftOf = (one: Companion) => (one.act ? ACTS[one.act][one.frame]!.shift ?? 0 : 0)
+  for (let i = 0; i < 9999 && shiftOf(shown.at(-1)!) < 5; i += 1) step(1)
+  shown.length = 0
+  goTo('thinks')
+  step(6)
+  expect(shown.slice(0, 6).map(shiftOf)).toEqual([4, 3, 2, 1, 0, 0])
+  expect(shown.find(one => one.pose === 'thinks')?.move).toBe('arrives')
+})
+
+test('the companion does nothing on its own when it cannot move', async () => {
+  const shown: Companion[] = []
+  createCompanion().take('awake', undefined, one => void shown.push(one))
+  expect(shown.map(one => [one.pose, one.act, one.move])).toEqual([['awake', undefined, undefined]])
+})
 
 test('a pose leaves step by step before the next one arrives', async () => {
   const { shown, goTo, finish } = movedByHand()

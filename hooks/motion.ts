@@ -1,3 +1,5 @@
+import { ACT_MS, ACTS, nextAct, wayHome } from './acts'
+import type { Act } from './acts'
 import { ARRIVALS, DEPARTURES, POSES, STEP_MS, TEXTS } from './companion'
 import type { Pose } from './companion'
 import { FRAMES, FRAME_MS } from './greeting'
@@ -5,6 +7,9 @@ import type { Companion, Frame, Percents, View } from '../types'
 
 /** Call a function again and again after the given milliseconds */
 export type Every = (ms: number, tick: () => void) => { cancel: () => void }
+
+/** How long the companion stays still between the things it does on its own */
+export const PAUSE_MS = 2500
 
 const READ_MS = 1000
 const SLIDE_MS = 100
@@ -51,19 +56,21 @@ export function createGreeter(whenOver: () => void) {
 /**
  * Give the steps from what the companion shows to another pose, first the way out of one and then the way in of the other
  *
- * A pose that was still arriving leaves from where it got to, and one that was still leaving comes back from there
+ * A pose that was still arriving leaves from where it got to, and one that was still leaving comes back from there. The
+ * companion comes back to its place when it was walking, and it greets only when it wakes up
  */
-function wayTo(pose: Pose, { pose: shown, frame, move }: Companion): Companion[] {
+function wayTo(pose: Pose, { pose: shown, frame, move, act }: Companion): Companion[] {
   const steps = (move: 'arrives' | 'leaves', of: Pose, from: number): Companion[] => {
     const count = (move === 'arrives' ? ARRIVALS : DEPARTURES)[of]
     return Array.from({ length: count }, (_, step) => ({ pose: of, frame: step, move })).slice(from)
   }
   if (move === 'leaves') {
     if (pose === shown) return steps('arrives', pose, Math.round((1 - (frame + 1) / DEPARTURES[shown]) * ARRIVALS[pose]))
-    return [...steps('leaves', shown, frame + 1), ...steps('arrives', pose, 0)]
+    return [...steps('leaves', shown, frame + 1), ...(pose === 'awake' && shown !== 'rests' ? [] : steps('arrives', pose, 0))]
   }
   const gone = move === 'arrives' ? Math.round((1 - (frame + 1) / ARRIVALS[shown]) * DEPARTURES[shown]) : 0
-  return [...steps('leaves', shown, gone), ...steps('arrives', pose, 0)]
+  const home = act ? wayHome(act, frame).map((step): Companion => ({ pose: shown, frame: step, act })) : []
+  return [...home, ...steps('leaves', shown, gone), ...(pose === 'awake' && shown !== 'rests' ? [] : steps('arrives', pose, 0))]
 }
 
 /**
@@ -78,6 +85,7 @@ export function createCompanion(random: () => number = Math.random) {
   let couldMove = false
   let said: string | undefined
   const lastSaid = new Map<Pose, string | undefined>()
+  const lastDone: { act?: Act; surprise?: Act } = {}
   /** Choose a text of a pose, never the one it said the last time */
   const choose = (pose: Pose) => {
     const others = TEXTS[pose].filter(one => one !== lastSaid.get(pose))
@@ -94,9 +102,28 @@ export function createCompanion(random: () => number = Math.random) {
       couldMove = canMove
       choose(pose)
       const draw = (next: Companion) => show((shown = { ...next, text: said }))
+      /** Stay still for a moment, do something and start again */
+      const liveQuietly = (every: Every) => {
+        timer?.cancel()
+        draw({ pose, frame: 0 })
+        timer = every(PAUSE_MS, () => {
+          timer?.cancel()
+          const act = nextAct(lastDone, random)
+          lastDone.act = act
+          if (act !== 'looks') lastDone.surprise = act
+          let frame = 0
+          draw({ pose, frame, act })
+          timer = every(ACT_MS, () => {
+            frame += 1
+            if (frame < ACTS[act].length) draw({ pose, frame, act })
+            else liveQuietly(every)
+          })
+        })
+      }
       const repeat = () => {
         timer?.cancel()
         timer = undefined
+        if (every && pose === 'awake') return liveQuietly(every)
         const { frames, ms, still } = POSES[pose]
         let frame = every ? 0 : still
         draw({ pose, frame })

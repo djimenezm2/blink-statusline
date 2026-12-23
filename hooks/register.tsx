@@ -21,7 +21,9 @@ const companionOnScreen = atom({ plugin: 'statusline', key: 'companion' } as con
 /** Columns of space on each side, as Claude Code leaves around the rest of the footer */
 const MARGIN = 2
 
-/** How long the companion stays up after a turn ends or after the last letter is written, before it goes to sleep */
+/** How long the companion calls after a turn ends */
+const CALL_MS = 5000
+/** How long it stays up after it calls or after the last letter is written, before it goes to sleep */
 const UP_MS = 60_000
 
 /** Play the greeting from its first frame */
@@ -38,7 +40,8 @@ type Life = {
   isDrawn: boolean
   /** Whether the person asked for less motion */
   isStill: boolean
-  sleepTimer?: { cancel: () => void }
+  /** What waits to end its call or to send it to sleep */
+  timer?: { cancel: () => void }
 }
 
 /** Move the companion to its pose, without a timer when the person asked for less motion, or stop it while it is not drawn */
@@ -50,17 +53,27 @@ function move($: EngineInterface, mover: ReturnType<typeof createCompanion>, lif
 
 /** Send the companion to sleep in a minute, counted again from now */
 function sleepLater($: EngineInterface, mover: ReturnType<typeof createCompanion>, life: Life) {
-  life.sleepTimer?.cancel()
-  life.sleepTimer = $.clock.after(UP_MS, () => {
+  life.timer?.cancel()
+  life.timer = $.clock.after(UP_MS, () => {
     life.pose = 'rests'
     move($, mover, life)
   })
 }
 
-/** Keep the companion up while the person writes, unless Claude works or waits for an answer */
+/** Leave the companion quiet once it called for a few seconds, and then send it to sleep */
+function settleLater($: EngineInterface, mover: ReturnType<typeof createCompanion>, life: Life) {
+  life.timer?.cancel()
+  life.timer = $.clock.after(CALL_MS, () => {
+    life.pose = 'awake'
+    move($, mover, life)
+    sleepLater($, mover, life)
+  })
+}
+
+/** Keep the companion up while the person writes, unless Claude works or waits for an answer or the companion still calls */
 function wake($: EngineInterface, mover: ReturnType<typeof createCompanion>, life: Life) {
-  if (life.status !== 'idle') return
-  if (life.pose === 'rests') life.pose = 'awake'
+  if (life.status !== 'idle' || life.pose === 'needsYou') return
+  life.pose = 'awake'
   move($, mover, life)
   sleepLater($, mover, life)
 }
@@ -137,11 +150,11 @@ export const register: Register = on => {
   })
 
   on('session.state', async ($, e, next) => {
-    life.sleepTimer?.cancel()
+    life.timer?.cancel()
     life.status = e.status
     life.pose = e.status === 'busy' ? 'thinks' : 'needsYou'
     move($, mover, life)
-    if (e.status === 'idle') sleepLater($, mover, life)
+    if (e.status === 'idle') settleLater($, mover, life)
     return next(e)
   })
 
@@ -202,7 +215,7 @@ export const register: Register = on => {
     const frame = await read($, frameOnScreen)
     const view = await read($, figures)
 
-    const { pose, frame: step, move: way, text: said } = await read($, companionOnScreen)
+    const { pose, frame: step, move: way, text: said, act } = await read($, companionOnScreen)
     isDrawn = true
     // Nothing is drawn until the first figures are known
     const shown = view ? figuresIn(view, columns, maxRows) : { rows: [], hasCompanion: false }
@@ -218,7 +231,7 @@ export const register: Register = on => {
         ...textRow(frame, row, version),
       ])
     } else {
-      rows = withCompanion(shown, companion(pose, step, way, said))
+      rows = withCompanion(shown, companion(pose, step, way, said, act))
     }
     return <Box flexDirection="column">{rows.map(row => <Box>{draw(row, Text)}</Box>)}</Box>
   })
