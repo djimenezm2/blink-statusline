@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.6.0...v1.7.0) (2026-12-23)
+
+
+### Features
+
+* let Blink do things on its own while it is quiet ([#25](https://github.com/djimenezm2/claude-code-statusline/issues/25)) ([065386a](https://github.com/djimenezm2/claude-code-statusline/commit/065386a8f56a20ea3aad2fb4cb051bf93a5ac843))
+
 ## [1.6.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.5.1...v1.6.0) (2026-12-23)
 
 
