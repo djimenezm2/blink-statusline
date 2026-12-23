@@ -62,7 +62,7 @@ export function wayHome(act: Act, frame: number): number[] {
   return Array.from({ length: shift }, (_, i) => ACTS[act].findLastIndex(look => look.shift === shift - 1 - i))
 }
 
-/** Choose what to do after the last things, where looking around takes half of the turns and never two in a row */
+/** Choose what to do after the last things, where looking around takes about one turn in three and never two in a row */
 export function nextAct(last: { act?: Act; surprise?: Act }, random: () => number): Act {
   if (last.act !== 'looks' && last.act !== undefined && random() < 0.5) return 'looks'
   const others = (Object.keys(ACTS) as Act[]).filter(act => act !== 'looks' && act !== last.surprise)

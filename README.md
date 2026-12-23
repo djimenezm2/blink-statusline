@@ -123,7 +123,7 @@ Blink keeps you company in the style `cards`. It shows what the session does, an
 | Claude waits for your answer in the middle of its work | Keeps calling you until you answer |
 | It is quiet | Looks around, and now and then walks, plays with a ball, follows a firefly, hums or drinks coffee |
 | You write | Wakes up, says something, and stays up until a minute after your last letter |
-| Nothing happens | Puts on its nightcap and sleeps |
+| A minute passes with nothing to do | Puts on its nightcap and sleeps |
 
 Blink says a different short word each time. The words are only for company and do not tell what Claude is doing.
 

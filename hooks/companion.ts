@@ -8,13 +8,17 @@ import type { Companion } from '../types'
 /** What the companion does, which follows what the session does */
 export type Pose = Companion['pose']
 
+/** How much each letter of its sleep shines in each frame, where the next one lights up while the one before goes out */
+const SNORES = [[1, 0, 0], [3, 0, 0], [2, 2, 0], [1, 3, 1], [0, 2, 2], [0, 1, 3], [0, 0, 2], [0, 0, 1], [0, 0, 0]] as const
+const SHINE = [undefined, '#4e4e4e', '#8a8a8a', '#d0d0d0']
+
 /** The frames each pose repeats, the milliseconds each one lasts and the frame drawn when it cannot move, with its whole text */
 export const POSES: Record<Pose, { frames: number; ms: number; still: number }> = {
   works: { frames: 8, ms: 300, still: 6 },
   thinks: { frames: 8, ms: 450, still: 6 },
   needsYou: { frames: 8, ms: 225, still: 0 },
   awake: { frames: 1, ms: 900, still: 0 },
-  rests: { frames: 9, ms: 390, still: 3 },
+  rests: { frames: SNORES.length, ms: 390, still: 3 },
 }
 
 const DOTS = '···'
@@ -113,9 +117,7 @@ function drawBubble({ row, color, backgroundColor, tail, width }: NonNullable<Lo
   return sign
 }
 
-/** The letters of its sleep, with how much each one shines in each frame while the next one lights up */
-const SHINE = [undefined, '#4e4e4e', '#8a8a8a', '#d0d0d0']
-const SNORES = [[1, 0, 0], [3, 0, 0], [2, 2, 0], [1, 3, 1], [0, 2, 2], [0, 1, 3], [0, 0, 2], [0, 0, 1], [0, 0, 0]] as const
+/** Give the letters of its sleep in a frame */
 const snoreIn = (frame: number): Sign => {
   const [first, second, third] = SNORES[frame]!.map((level, i): Part =>
     level === 0 ? plain(' ') : { text: 'zzZ'[i]!, color: SHINE[level], isBold: true })

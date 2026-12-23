@@ -299,7 +299,7 @@ function quietCompanion(random = Math.random) {
 test('a quiet companion does things at random with a pause between them, and never the same surprise twice in a row', async () => {
   const { shown, waits, goTo, step } = quietCompanion()
   goTo('awake')
-  step(4000)
+  step(12_000)
   const done = shown.map(one => one.act).filter((act, i, all) => i === 0 || act !== all[i - 1])
   // It stays still before and after each thing
   expect(done.every((act, i) => (act === undefined) === (i % 2 === 0))).toBe(true)
@@ -308,7 +308,8 @@ test('a quiet companion does things at random with a pause between them, and nev
   const surprises = acts.filter(act => act !== 'looks')
   expect(surprises.some((act, i) => act === surprises[i - 1])).toBe(false)
   expect(acts.some((act, i) => act === 'looks' && acts[i - 1] === 'looks')).toBe(false)
-  expect(acts.filter(act => act === 'looks').length > surprises.length / 5).toBe(true)
+  const share = acts.filter(act => act === 'looks').length / acts.length
+  expect(share > 0.2 && share < 0.45).toBe(true)
   expect(new Set(waits)).toEqual(new Set([PAUSE_MS, ACT_MS]))
 })
 

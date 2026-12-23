@@ -154,7 +154,11 @@ test('the companion calls for five seconds when a turn ends, stays up for a minu
   await become('busy')
   await clock.advance(1000)
   await become('idle')
-  await clock.advance(4500)
+  await clock.advance(2000)
+  // Writing does not end its call before time
+  const { change } = $.prompt as unknown as { change: (box: object) => Promise<unknown> }
+  await change({ text: 'h', cursor: 1, origin: { kind: 'engine' } })
+  await clock.advance(2500)
   expect(pose).toBe('needsYou')
   await clock.advance(1500)
   expect(pose).toBe('awake')
