@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.5.1...v1.6.0) (2026-12-23)
+
+
+### Features
+
+* show the names of the session and the computer at the top right ([#23](https://github.com/djimenezm2/claude-code-statusline/issues/23)) ([a08ee5d](https://github.com/djimenezm2/claude-code-statusline/commit/a08ee5d1aa4b6c8e359cd23fea09f87ca8689210))
+
 ## [1.5.1](https://github.com/djimenezm2/claude-code-statusline/compare/v1.5.0...v1.5.1) (2026-12-23)
 
 
