@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/djimenezm2/blink-statusline/compare/v1.9.0...v1.9.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* greet with the new name of the plugin ([#33](https://github.com/djimenezm2/blink-statusline/issues/33)) ([7c8f59d](https://github.com/djimenezm2/blink-statusline/commit/7c8f59de86ae3c76a0e92450e8737cd1a2f101f9))
+
 ## [1.9.0](https://github.com/djimenezm2/blink-statusline/compare/v1.8.0...v1.9.0) (2026-12-23)
 
 
