@@ -102,7 +102,7 @@ const SKIES: Record<Sky, [string, string, string]> = {
   storm: ['\u{f0593}', 'ϟ', '#ffd74c'],
   snow: ['\u{f0598}', '❄', '#d8eef8'],
 }
-const CLOCK = '\u{f0150}'
+const CLOCK = ['\u{f0150}', '◷'] as const
 
 /** Give the first way to write something that fits, or nothing */
 const fitting = (ways: Part[][], width: number): Part[] => ways.find(way => widthOf(way) <= width) ?? []
@@ -110,7 +110,7 @@ const fitting = (ways: Part[][], width: number): Part[] => ways.find(way => widt
 /** Write the time with the weather at its right, or alone where both do not fit */
 function clockRow({ time, weather, hasFontIcons }: View, width: number): Part[] {
   if (time === undefined) return []
-  const clock = [...(hasFontIcons ? [label(`${CLOCK} `)] : []), strong(time)]
+  const clock = [label(`${CLOCK[hasFontIcons ? 0 : 1]} `), strong(time)]
   if (!weather) return fitting([clock], width)
   const [icon, symbol, color] = SKIES[weather.sky]
   return fitting([[...clock, label(' · '), { text: hasFontIcons ? icon : symbol, color }, strong(` ${weather.degrees}°`)], clock], width)

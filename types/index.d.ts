@@ -19,7 +19,7 @@ export type Choices = {
   hasCompanion: boolean
   /** The city of the person, off when they want none, and absent until they choose */
   place?: Place | 'off'
-  /** Whether the icons come from the Nerd Fonts, which the terminal needs to have */
+  /** Whether the icons come from the Nerd Fonts, absent until they choose, when it depends on the fonts of the computer */
   hasFontIcons?: boolean
 }
 
