@@ -107,23 +107,26 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The companion shows what the session does, and moves from one thing to the next step by step:
+The cards take four rows. In a narrower terminal their charts show ten seconds, then Blink leaves, and under about 95 columns the original style is drawn.
 
-| While | It |
+In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
+
+### Blink, the companion
+
+Blink keeps you company in the style `cards`. It shows what the session does, and moves from one thing to the next step by step:
+
+| While | Blink |
 | --- | --- |
 | Claude uses tools | Puts on a helmet, with its light as the lamp, and types on its computer |
 | Claude thinks | Thinks with a graduation cap |
 | It is your turn | Waves and calls you for a minute, and then puts on its nightcap and sleeps |
 | You write | Wakes up, says something, and sleeps again a minute after your last letter |
 
-What it says is a different short word each time, and only for company, so it does not tell what Claude is doing.
+Blink says a different short word each time. The words are only for company and do not tell what Claude is doing.
 
-When the session changes in the middle of a move, the companion goes back from where it is.
-The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
+When the session changes in the middle of a move, Blink goes back from where it is.
 
-In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
-
-When `prefersReducedMotion` is on in the settings, sessions open without the greeting, and the companion stays still and changes at once.
+When `prefersReducedMotion` is on in the settings, sessions open without the greeting, and Blink stays still and changes at once.
 
 ## Let Claude watch your plan limits
 
