@@ -59,7 +59,7 @@ Steps for Claude:
 
 ## If you had it with its old name
 
-It was called `statusline`. It changes to its new name when it updates, and keeps your choices. To update by hand, run `claude plugin marketplace update claude-code-statusline` and open a session. The first session after the update opens without the status line, which appears with `/reload-plugins`. The commands that began with `/statusline` now begin with `/blink`.
+It was called `statusline`. It changes to its new name when it updates, and keeps your choices. To update by hand, run `claude plugin marketplace update claude-code-statusline` and open a session. The first session after the update opens without the status line, which appears with `/reload-plugins`. The **Update now** of `/plugin` answers `Plugin "statusline" not found` that one time, and the update is done with `/reload-plugins` after it. The commands that began with `/statusline` now begin with `/blink`.
 
 ## Automatic updates
 

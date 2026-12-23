@@ -8,16 +8,16 @@ const FIGURE_COLUMNS = 14
 /** How many rows below the top the text starts, which centers it on the figure */
 const TEXT_TOP = 1
 
-const TITLE = 'Status Line'
+const TITLE = 'Blink Status Line'
 const TEXTS = [TITLE, 'by David Jimenez', 'github.com/djimenezm2']
 /** The letters a version usually adds to the title, as in " v1.0.1" */
 const VERSION_LETTERS = 7
-const COLUMNS = Math.max(...TEXTS.map(text => text.length))
+const COLUMNS = Math.max(TITLE.length + VERSION_LETTERS, ...TEXTS.map(text => text.length))
 const SHINE_COLUMNS = 3
 
 const RISE_PIXELS_PER_FRAME = 2
 const RISE_FRAMES = PIXEL_ROWS / RISE_PIXELS_PER_FRAME
-const LETTERS_PER_FRAME = 4
+const LETTERS_PER_FRAME = 5
 const TYPE_FRAMES = Math.ceil((TEXTS.join('').length + VERSION_LETTERS) / LETTERS_PER_FRAME)
 const SHINE_START = RISE_FRAMES + TYPE_FRAMES + 1
 const SHINE_COLUMNS_PER_FRAME = 3
