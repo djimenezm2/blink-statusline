@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/djimenezm2/blink-statusline/compare/v1.8.0...v1.9.0) (2026-12-23)
+
+
+### Features
+
+* rename it to Blink Status Line, with its own command and two skills ([#31](https://github.com/djimenezm2/blink-statusline/issues/31)) ([5f372e2](https://github.com/djimenezm2/blink-statusline/commit/5f372e2afd31799e55435df87f381644b4246b04))
+
 ## [1.8.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.7.0...v1.8.0) (2026-12-23)
 
 
