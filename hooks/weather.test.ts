@@ -7,6 +7,7 @@ import { widthOf } from './parts'
 import type { Part } from './parts'
 import { createReader } from './sources'
 import { askedOf, choicesFrom } from './styles'
+import { hasIconFont } from './fonts'
 import { findCity, readWeather, skyOf, timeIn, wholeName } from './weather'
 import type { Place, Sky, View } from '../types'
 
@@ -56,12 +57,12 @@ test('the end of each row at the right has the names, the time with the weather,
     expect(rows.map(row => widthOf(row) + (hasCompanion ? COMPANION_WIDTH + 1 : 0))).toEqual(Array(4).fill(width))
     return rows.slice(0, 3).map(row => text(row).split(/ {2,}/).at(-1))
   }
-  expect(ends(VIEW)).toEqual(['Payments │ office-desktop', '14:32 · ☀ 19°', 'Lima, Peru'])
+  expect(ends(VIEW)).toEqual(['Payments │ office-desktop', '◷ 14:32 · ☀ 19°', 'Lima, Peru'])
   expect(ends({ ...VIEW, hasFontIcons: true })[1]).toBe('\u{f0150} 14:32 · \u{f0599} 19°')
-  expect(ends({ ...VIEW, weather: undefined })[1]).toBe('14:32')
-  expect(ends({ ...VIEW, weather: undefined, place: undefined })).toEqual(['Payments │ office-desktop', '14:32', 'Set your city with /statusline weather <city>'])
+  expect(ends({ ...VIEW, weather: undefined })[1]).toBe('◷ 14:32')
+  expect(ends({ ...VIEW, weather: undefined, place: undefined })).toEqual(['Payments │ office-desktop', '◷ 14:32', 'Set your city with /statusline weather <city>'])
   const isOff = ends({ ...VIEW, weather: undefined, place: 'off' })
-  expect([isOff[1], isOff[2]!.trim()]).toEqual(['14:32', ''])
+  expect([isOff[1], isOff[2]!.trim()]).toEqual(['◷ 14:32', ''])
 })
 
 test('with less room the country goes first, and nothing goes over the edge', async () => {
@@ -159,6 +160,8 @@ test('the command takes a city of several words, and a saved city that is not wh
   expect(askedOf('icons simple')).toEqual({ kind: 'icons', hasFontIcons: false })
   expect(askedOf('icons other')).toBe(undefined)
   expect(choicesFrom({ place: LIMA, hasFontIcons: true })).toEqual({ style: 'cards', hasCompanion: true, place: LIMA, hasFontIcons: true })
+  expect(choicesFrom({ hasFontIcons: false }).hasFontIcons).toBe(false)
+  expect(choicesFrom({ hasFontIcons: 'yes' }).hasFontIcons).toBe(undefined)
   expect(choicesFrom({ place: 'off' }).place).toBe('off')
   expect(choicesFrom({ place: { city: 'Lima' } }).place).toBe(undefined)
 })
@@ -190,4 +193,55 @@ test('no service is asked without a city, and the weather of another city leaves
   reader.noteChoices(chosen)
   const other = await reader.read()
   expect(other.time).toBe(timeIn(1_000_000_000, 'Asia/Tokyo'))
+})
+
+test('the icons of the Nerd Fonts are used where the computer has a font with them', async () => {
+  const computer = (folders: Record<string, string[]>, env: Record<string, string> = {}, fonts?: string) => ({
+    env: { get: async (name: string) => env[name] },
+    fs: { list: async (folder: string) => {
+      if (!folders[folder]) throw new Error('no such folder')
+      return folders[folder].map(name => ({ name, kind: 'file' }))
+    } },
+    process: { run: async () => {
+      if (fonts === undefined) throw new Error('no such command')
+      return { stdout: fonts }
+    } },
+  }) as unknown as EngineInterface
+  const mac = '/Users/me/Library/Fonts'
+  expect(await hasIconFont(computer({ [mac]: ['HackNerdFont-Regular.ttf'] }), 'macos', '/Users/me')).toBe(true)
+  expect(await hasIconFont(computer({ '/Library/Fonts': ['CascadiaMonoNF.ttf'] }), 'macos', '/Users/me')).toBe(true)
+  // A font of version 2, or with another name that ends in NF, does not count
+  expect(await hasIconFont(computer({ [mac]: ['Hack Regular Nerd Font Complete.ttf', 'MesloLGS NF Regular.ttf', 'CascadiaMono.ttf'] }), 'macos', '/Users/me')).toBe(false)
+  expect(await hasIconFont(computer({ 'C:/Users/me/AppData/Local/Microsoft/Windows/Fonts': ['CascadiaCodeNF.ttf'] }), 'windows', 'C:/Users/me')).toBe(true)
+  expect(await hasIconFont(computer({ 'D:/Win/Fonts': ['FiraCodeNerdFontMono-Regular.ttf'] }, { SystemRoot: 'D:/Win' }), 'windows', 'C:/Users/me')).toBe(true)
+  expect(await hasIconFont(computer({}), 'windows', 'C:/Users/me')).toBe(false)
+  expect(await hasIconFont(computer({}, {}, 'Hack Nerd Font\n'), 'linux', '/home/me')).toBe(true)
+  expect(await hasIconFont(computer({}, {}, ''), 'linux', '/home/me')).toBe(false)
+  expect(await hasIconFont(computer({}), 'linux', '/home/me')).toBe(false)
+  expect(await hasIconFont(computer({ [mac]: ['HackNerdFont-Regular.ttf'] }, { SSH_CONNECTION: 'x' }), 'macos', '/Users/me')).toBe(false)
+})
+
+test('the fonts are looked at once, and what the person chose counts more', async () => {
+  let looks = 0
+  const { engine, store } = service(() => undefined)
+  Object.assign(engine, {
+    session: { info: async () => ({ platform: 'linux' }), id: async () => 'one', model: async () => 'claude-opus-5-6', cwd: async () => '/a', usage: async () => ({ rateLimits: [], startedAt: 0, context: {} }) },
+    env: { get: async () => undefined }, settings: { read: async () => ({}) },
+    process: { run: async ([command]: string[]) => (command === 'fc-list' ? { stdout: `Hack Nerd Font ${(looks += 1)}` } : { stdout: '' }) },
+    fs: { list: async () => [], stat: async () => ({ mtimeMs: 1 }), read: async () => '' },
+  })
+  const reader = await createReader(engine)
+  const icons = async () => {
+    let view = await reader.read()
+    for (let i = 0; i < 12; i += 1) {
+      for (let j = 0; j < 30; j += 1) await Promise.resolve()
+      view = await reader.read()
+    }
+    return view.hasFontIcons
+  }
+  expect(await icons()).toBe(true)
+  expect(looks).toBe(1)
+  store.set('choices', { style: 'cards', hasCompanion: true, hasFontIcons: false })
+  expect(await icons()).toBe(false)
+  expect(looks).toBe(1)
 })

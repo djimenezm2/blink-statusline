@@ -104,12 +104,14 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 | `/statusline style original` | Rows with aligned columns |
 | `/statusline companion off` | Hides the companion of the cards, and `on` brings it back |
 | `/statusline weather <city>` | Shows the time and the weather of a city, such as `/statusline weather Cartagena, Colombia`. It answers with the city it found, and `off` hides the weather |
-| `/statusline icons nerd` | Draws the clock and the weather with icons, in a terminal with one of the [Nerd Fonts](https://www.nerdfonts.com/), and `simple` goes back to plain symbols |
+| `/statusline icons nerd` | Draws the clock and the weather with the icons of the [Nerd Fonts](https://www.nerdfonts.com/), and `simple` with plain symbols |
 | `/statusline hello` | Plays the greeting again |
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The cards take four rows and the whole width of the terminal, with the name of the session and the one of the computer at the top right, such as `Payments │ office-desktop`. Below go the time and, once you choose a city, its weather in degrees Celsius. In a narrower terminal the names are cut first, then the charts show ten seconds, then Blink leaves and then the names. Under about 95 columns the original style is drawn.
+The cards take four rows and the whole width of the terminal, with the name of the session and the one of the computer at the top right, such as `Payments │ office-desktop`. Below go the time and, once you choose a city, its weather in degrees Celsius. The clock and the weather have the icons of the Nerd Fonts when the computer has one of them installed, from version 3, and plain symbols when it does not. If you see empty boxes, your terminal uses another font, and `/statusline icons simple` draws the symbols. Over SSH the fonts of your computer cannot be seen from the other one, so turn the icons on there with `/statusline icons nerd`.
+
+In a narrower terminal the names are cut first, then the charts show ten seconds, then Blink leaves and then the names. Under about 95 columns the original style is drawn.
 
 In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
 

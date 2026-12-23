@@ -33,7 +33,7 @@ export function choicesFrom(saved: unknown): Choices {
     style: isStyle(style) ? style : DEFAULTS.style,
     hasCompanion: typeof hasCompanion === 'boolean' ? hasCompanion : DEFAULTS.hasCompanion,
     ...(place === 'off' || isPlace(place) ? { place } : {}),
-    ...(hasFontIcons === true ? { hasFontIcons } : {}),
+    ...(typeof hasFontIcons === 'boolean' ? { hasFontIcons } : {}),
   }
 }
 

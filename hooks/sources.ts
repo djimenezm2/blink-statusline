@@ -9,6 +9,7 @@ import { createSessionName, readComputer } from './names'
 import { modelName, parseGit, savedEffort, shortPath } from './session'
 import { choicesFrom, DEFAULTS } from './styles'
 import { createSharedLimits, limitsOf } from './usage'
+import { hasIconFont } from './fonts'
 import type { Limits } from './usage'
 import { readWeather, timeIn } from './weather'
 import type { Choices, Percents, View } from '../types'
@@ -125,6 +126,7 @@ export async function createReader($: EngineInterface, isStill = false) {
   let disk: number | undefined
   let names: Pick<View, 'session' | 'computer'> = {}
   let weather: View['weather']
+  let hasFont: boolean | undefined
 
   const apart = (name: string, everyCalls: number, start: () => Promise<unknown>) => {
     if (calls % everyCalls !== 0 || running.has(name)) return
@@ -163,6 +165,7 @@ export async function createReader($: EngineInterface, isStill = false) {
         const computer = await readComputer($, platform)
         names = { ...names, computer }
       })
+    if (hasFont === undefined) apart('fonts', 5, async () => (hasFont = await hasIconFont($, platform, home)))
     apart('weather', 5, async () => {
       const { place } = choices
       const read = place && place !== 'off' ? await readWeather($, place) : undefined
@@ -198,6 +201,7 @@ export async function createReader($: EngineInterface, isStill = false) {
         ...names,
         time: timeIn(now, choices.place && choices.place !== 'off' ? choices.place.timezone : undefined),
         weather,
+        hasFontIcons: choices.hasFontIcons ?? hasFont,
         history: { ...history },
         effort: effortInUse ?? settings.effort,
         branch,
