@@ -113,20 +113,28 @@ export const register: Register = on => {
   })
 
   on('turn.step', async function* ($, e, next) {
-    // Only the steps of the session itself count, not the ones of its subagents
-    if (e.agentId !== undefined) return yield* next(e)
-    reader?.noteEffort(e.effort === undefined ? undefined : String(e.effort))
-    if (life.status === 'busy') {
-      life.pose = 'thinks'
-      move($, mover, life)
+    // The answers of the subagents bring plan limits too
+    const endStep = reader?.startStep()
+    let isAnswered = false
+    try {
+      // The companion follows only the steps of the session itself, not the ones of its subagents
+      const isMain = e.agentId === undefined
+      if (isMain) reader?.noteEffort(e.effort === undefined ? undefined : String(e.effort))
+      if (isMain && life.status === 'busy') {
+        life.pose = 'thinks'
+        move($, mover, life)
+      }
+      const result = yield* next(e)
+      isAnswered = result.usage !== null
+      // After an answer the tools it asked for run, until the next step or the end of the turn
+      if (isMain && life.status === 'busy') {
+        life.pose = 'works'
+        move($, mover, life)
+      }
+      return result
+    } finally {
+      void endStep?.(isAnswered).catch(() => {})
     }
-    const result = yield* next(e)
-    // After an answer the tools it asked for run, until the next step or the end of the turn
-    if (life.status === 'busy') {
-      life.pose = 'works'
-      move($, mover, life)
-    }
-    return result
   })
 
   on('session.state', async ($, e, next) => {
@@ -195,7 +203,7 @@ export const register: Register = on => {
     const frame = await read($, frameOnScreen)
     const view = await read($, figures)
 
-    const { pose, frame: step } = await read($, companionOnScreen)
+    const { pose, frame: step, move: way, text: said } = await read($, companionOnScreen)
     isDrawn = true
     // Nothing is drawn until the first figures are known
     const shown = view ? figuresIn(view, columns, maxRows) : { rows: [], hasCompanion: false }
@@ -211,7 +219,7 @@ export const register: Register = on => {
         ...textRow(frame, row, version),
       ])
     } else {
-      rows = withCompanion(shown, companion(pose, step))
+      rows = withCompanion(shown, companion(pose, step, way, said))
     }
     return <Box flexDirection="column">{rows.map(row => <Box>{draw(row, Text)}</Box>)}</Box>
   })

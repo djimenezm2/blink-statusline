@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { chart } from './bars'
 import { fitCards, withCompanion } from './cards'
-import { companion, COMPANION_WIDTH, POSES } from './companion'
+import { ARRIVALS, companion, COMPANION_WIDTH, DEPARTURES, POSES, STEP_MS, TEXTS } from './companion'
 import type { Pose } from './companion'
 import { createCompanion } from './motion'
 import { widthOf } from './parts'
@@ -110,12 +110,89 @@ test('the companion has every pose in four rows of the same width, and stands in
   for (const pose of Object.keys(POSES) as Pose[])
     for (let frame = 0; frame < POSES[pose].frames; frame += 1)
       expect(companion(pose, frame).map(widthOf)).toEqual(Array(4).fill(COMPANION_WIDTH))
-  // The body has the same shape in every pose, whatever its colors and what it has beside
-  const outline = (pose: Pose) => companion(pose, 0).map(row => text(row).slice(0, 7))
-  expect(outline('rests').map(row => row.trim() !== '')).toEqual([false, true, true, false])
-  for (const pose of Object.keys(POSES) as Pose[]) expect(outline(pose)).toEqual(outline('rests'))
+  // The row of the eyes is in the same place in every pose, whatever it wears and what it has beside
+  for (const pose of Object.keys(POSES) as Pose[]) expect(text(companion(pose, 0)[2]!).slice(1, 7)).toBe('▀▀▀▀▀▀')
   expect(text(companion('works', 6)[0]!)).toContain('code')
   expect(text(companion('needsYou', 0)[1]!)).toContain('hey!')
+})
+
+test('the companion wears a hat to sleep, to work and to think, and waves its hand to call', async () => {
+  const worn = (pose: Pose) => text(companion(pose, 0)[0]!).slice(0, 8).trim()
+  expect((['rests', 'works', 'thinks', 'awake', 'needsYou'] as Pose[]).map(worn)).toEqual(['▄▄▄', '▄▄', '▄▄▄▄▄▄', '', ''])
+  const hand = (frame: number) => companion('needsYou', frame).map(row => row[0]!.text).join('')
+  expect(hand(0) === hand(1)).toBe(false)
+  expect(companion('awake', 0).map(row => row[0]!.text).join('').trim()).toBe('')
+})
+
+test('the light of the companion is the lamp of its helmet, which turns on once it is in its place', async () => {
+  const lamp = (frame: number, move?: 'arrives') => companion('works', frame, move)[1]![3]!.color
+  expect(lamp(0)).toBe('#ffd74c')
+  const colors = [companion('works', 0, 'arrives')[0]!, companion('works', 1, 'arrives')[0]!].flat().map(part => part.color)
+  expect(colors.includes('#ffd74c')).toBe(false)
+})
+
+test('every step between two poses takes the place of the companion', async () => {
+  for (const pose of Object.keys(POSES) as Pose[]) {
+    for (const [move, steps] of [['leaves', DEPARTURES[pose]], ['arrives', ARRIVALS[pose]]] as const)
+      for (let step = 0; step < steps; step += 1) expect(companion(pose, step, move).map(widthOf)).toEqual(Array(4).fill(COMPANION_WIDTH))
+  }
+})
+
+test('the companion wakes up opening one eye, then both, and then its hat goes away', async () => {
+  const dark = (step: number) => companion('rests', step, 'leaves')[2]!.filter(part => part.color === '#262626').length
+  const eyes = Array.from({ length: DEPARTURES.rests }, (_, step) => dark(step))
+  expect(eyes.filter((count, i) => count !== eyes[i - 1])).toEqual([0, 1, 0, 2])
+  const last = companion('rests', DEPARTURES.rests - 1, 'leaves')
+  expect(text(last[0]!).trim()).toBe('')
+})
+
+test('every text of the companion fits in its bubble, and no two poses say the same', async () => {
+  const all = Object.values(TEXTS).flat()
+  expect(new Set(all).size).toBe(all.length)
+  for (const pose of Object.keys(POSES) as Pose[])
+    for (const said of TEXTS[pose]) {
+      const frames = Array.from({ length: POSES[pose].frames }, (_, frame) => companion(pose, frame, undefined, said))
+      const steps = Array.from({ length: ARRIVALS[pose] }, (_, step) => companion(pose, step, 'arrives', said))
+      expect([...frames, ...steps].every(rows => rows.every(row => widthOf(row) === COMPANION_WIDTH))).toBe(true)
+      if (said !== '···') expect([...frames, ...steps].some(rows => rows.some(row => text(row).slice(8).trim() === said))).toBe(true)
+    }
+})
+
+test('the companion says something for two seconds after it wakes up, and then keeps quiet', async () => {
+  const saying = Array.from({ length: ARRIVALS.awake }, (_, step) => text(companion('awake', step, 'arrives', 'yawn')[1]!).slice(8).trim())
+  expect(saying.at(-1)).toBe('')
+  expect(saying.filter(word => word === 'yawn').length * STEP_MS >= 2000).toBe(true)
+  expect(text(companion('awake', 0, undefined, 'yawn')[1]!).slice(8).trim()).toBe('')
+})
+
+test('the companion does not say the same twice in a row, also with other poses in between', async () => {
+  const said: Record<string, (string | undefined)[]> = { needsYou: [], awake: [] }
+  const mover = createCompanion(() => 0)
+  for (let i = 0; i < 4; i += 1)
+    for (const pose of ['thinks', 'needsYou', 'rests', 'awake'] as Pose[]) mover.take(pose, undefined, one => said[pose]?.push(one.text))
+  for (const texts of Object.values(said)) expect(texts.some((one, i) => i > 0 && one === texts[i - 1])).toBe(false)
+})
+
+test('the companion shows its whole text when it cannot move', async () => {
+  for (const pose of ['works', 'thinks'] as Pose[])
+    for (const said of TEXTS[pose]) expect(companion(pose, POSES[pose].still, undefined, said).some(row => text(row).slice(8).trim().startsWith(said))).toBe(true)
+})
+
+test('the companion changes its text each time it works, and keeps the one it calls with', async () => {
+  let tick = () => {}
+  const every = (_: number, next: () => void) => {
+    tick = next
+    return { cancel: () => {} }
+  }
+  const saidIn = (pose: Pose) => {
+    const said: (string | undefined)[] = []
+    // The same number every time would give the same text every time
+    createCompanion(() => 0).take(pose, every, one => void said.push(one.text))
+    for (let frame = 1; frame < POSES[pose].frames * 3; frame += 1) tick()
+    return said.filter((one, i) => one !== said[i - 1])
+  }
+  expect(saidIn('works').length).toBe(3)
+  expect(saidIn('needsYou').length).toBe(1)
 })
 
 test('the letters of its sleep are born beside it and climb one after another', async () => {
@@ -146,18 +223,89 @@ test('the companion never has more than one timer, and none while it is off', as
     timers.push(timer)
     return { cancel: () => void (timer.isOn = false) }
   }
+  const running = () => timers.filter(timer => timer.isOn).map(timer => timer.ms)
   const shown: string[] = []
   const show = (one: { pose: Pose; frame: number }) => void shown.push(`${one.pose} ${one.frame}`)
   const mover = createCompanion()
   mover.take('works', every, show)
   timers[0]!.tick()
   mover.take('works', every, show)
+  expect(shown).toEqual(['works 0', 'works 1'])
   expect(timers.length).toBe(1)
   mover.take('rests', every, show)
-  expect(timers.filter(timer => timer.isOn).map(timer => timer.ms)).toEqual([POSES.rests.ms])
+  expect(running()).toEqual([STEP_MS])
+  for (let step = 0; step < DEPARTURES.works + ARRIVALS.rests; step += 1) timers[1]!.tick()
+  expect(running()).toEqual([POSES.rests.ms])
   mover.stop()
-  expect(timers.some(timer => timer.isOn)).toBe(false)
-  expect(shown).toEqual(['works 0', 'works 1', 'rests 0'])
+  expect(running()).toEqual([])
+})
+
+/** A companion moved by hand, which tells what it shows */
+function movedByHand() {
+  let tick: (() => void) | undefined
+  let isOver = false
+  const every = (ms: number, next: () => void) => {
+    isOver = ms !== STEP_MS
+    tick = next
+    return { cancel: () => void (tick = undefined) }
+  }
+  const shown: string[] = []
+  const mover = createCompanion()
+  return {
+    shown,
+    goTo: (pose: Pose) => mover.take(pose, every, one => void shown.push([one.pose, one.move, one.frame].filter(part => part !== undefined).join(' '))),
+    step: (times: number) => { for (let i = 0; i < times; i += 1) tick?.() },
+    finish: () => { while (!isOver) tick?.() },
+  }
+}
+
+test('a pose leaves step by step before the next one arrives', async () => {
+  const { shown, goTo, finish } = movedByHand()
+  goTo('thinks')
+  goTo('works')
+  finish()
+  const steps = (move: string, count: number, pose: Pose) => Array.from({ length: count }, (_, step) => `${pose} ${move} ${step}`)
+  expect(shown).toEqual(['thinks 0', ...steps('leaves', DEPARTURES.thinks, 'thinks'), ...steps('arrives', ARRIVALS.works, 'works'), 'works 0'])
+})
+
+test('a pose that is still arriving goes back from where it is', async () => {
+  const { shown, goTo, step, finish } = movedByHand()
+  goTo('thinks')
+  goTo('works')
+  // Two of the steps of its arrival are on screen
+  step(DEPARTURES.thinks + 1)
+  shown.length = 0
+  goTo('thinks')
+  finish()
+  const left = shown.filter(one => one.startsWith('works leaves'))
+  expect(left.length > 0 && left.length < DEPARTURES.works).toBe(true)
+  expect(left.at(-1)).toBe(`works leaves ${DEPARTURES.works - 1}`)
+  expect(shown.at(-1)).toBe('thinks 0')
+})
+
+test('a pose that is still leaving comes back from where it is', async () => {
+  const { shown, goTo, step, finish } = movedByHand()
+  goTo('thinks')
+  goTo('works')
+  step(1)
+  shown.length = 0
+  goTo('thinks')
+  finish()
+  expect(shown.every(one => one.startsWith('thinks'))).toBe(true)
+  expect(shown.length <= ARRIVALS.thinks).toBe(true)
+  expect(shown.at(-1)).toBe('thinks 0')
+})
+
+test('only the last of several quick changes arrives', async () => {
+  const { shown, goTo, step, finish } = movedByHand()
+  goTo('thinks')
+  goTo('works')
+  step(1)
+  goTo('needsYou')
+  goTo('rests')
+  finish()
+  expect(shown.some(one => /works|needsYou/.test(one))).toBe(false)
+  expect(shown.at(-1)).toBe('rests 0')
 })
 
 test('the companion stops or starts moving in the same pose when the person asks for less motion', async () => {
@@ -171,6 +319,11 @@ test('the companion stops or starts moving in the same pose when the person asks
     mover.take('rests', canMove ? every : undefined, () => {})
     return running
   }
+  // Without movement a new pose is drawn at once
+  const shown: string[] = []
+  const still = createCompanion()
+  for (const pose of ['thinks', 'works'] as Pose[]) still.take(pose, undefined, one => void shown.push(`${one.pose} ${one.move} ${one.frame}`))
+  expect(shown).toEqual([`thinks undefined ${POSES.thinks.still}`, `works undefined ${POSES.works.still}`])
   expect([true, true, false, false, true].map(runningAfter)).toEqual([1, 1, 0, 0, 1])
 })
 

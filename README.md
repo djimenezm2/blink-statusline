@@ -107,15 +107,32 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The companion types on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. It opens its eyes while you write, and sleeps again a minute after your last letter. The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
+The cards take four rows. In a narrower terminal their charts show ten seconds, then Blink leaves, and under about 95 columns the original style is drawn.
 
 In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
 
-When `prefersReducedMotion` is on in the settings, sessions open without the greeting and the companion stays still.
+### Blink, the companion
+
+Blink keeps you company in the style `cards`. It shows what the session does, and moves from one thing to the next step by step:
+
+| While | Blink |
+| --- | --- |
+| Claude uses tools | Puts on a helmet, with its light as the lamp, and types on its computer |
+| Claude thinks | Thinks with a graduation cap |
+| It is your turn | Waves and calls you for a minute, and then puts on its nightcap and sleeps |
+| You write | Wakes up, says something, and sleeps again a minute after your last letter |
+
+Blink says a different short word each time. The words are only for company and do not tell what Claude is doing.
+
+When the session changes in the middle of a move, Blink goes back from where it is.
+
+When `prefersReducedMotion` is on in the settings, sessions open without the greeting, and Blink stays still and changes at once.
 
 ## Let Claude watch your plan limits
 
 The status line can save your plan limits in files, so Claude reads them instead of asking you to run `/usage`. Ask Claude to set it up with this section.
+
+With those files every session shows the newest limits any session of its account received, so a session you left open is up to date too. Sessions in different accounts never mix. After you change to an account without figures yet, the limits stay empty until its first message. A session that signs in with a token, a key or another provider shows only its own.
 
 Steps for Claude:
 
@@ -124,18 +141,19 @@ Steps for Claude:
 
 Rules to save:
 
-- The status line writes `<session>.json` in that folder every 10 seconds, one file per open session, with `five_hour_pct`, `five_hour_resets_at`, `seven_day_pct`, `seven_day_resets_at`, `model`, `session` and `written_at`. The times are in seconds since 1970, and a limit the account does not have is empty.
+- The status line writes `<session>.json` in that folder every 10 seconds, one file per open session, with `five_hour_pct`, `five_hour_resets_at`, `seven_day_pct`, `seven_day_resets_at`, `model`, `session`, `account`, `organization`, `received_at` and `written_at`. The times are in seconds since 1970, and a limit the account does not have is empty.
 - Read those files to know how much of the plan is used, and never ask the person to run `/usage`.
-- Use only files written in the last 10 minutes whose reset is still ahead, and take the highest percentage among them. A session that is not in use keeps writing an old figure.
+- `account` is the email the limits belong to and `received_at` is when they arrived. For each `account` and `organization` use the file with the newest `received_at` whose reset is still ahead, also when its percentage is lower. `written_at` only tells that the session is open.
+- A file with an empty `account` has limits from an unknown account, so use it only when no other file has them.
 - The figures belong to the account, so other sessions move them too. When one goes down, look at which session and model wrote it before explaining it.
 - Read them before and after launching agents or long work, and tell the person the change.
 - When the person allows work up to a percentage, it is the figure the limit reaches and not that many points more. At that figure start nothing new and let what is running finish.
 
 ## Privacy
 
-Everything is read on your computer and nothing is sent anywhere.
+The status line reads everything on your computer and sends nothing anywhere.
 
-The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` names an existing folder, as described above.
+The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` is set, as described above. Only then the email and the organization of your account are read from `.claude.json`, the file where Claude Code keeps your sign-in, and written in those files to tell your accounts apart. The status line does not show them or send them anywhere, but what Claude reads from those files becomes part of its conversation. The status line also checks whether the variables that sign in with a token, a key or another provider are set, and does not keep or show their values.
 
 ## Uninstall
 

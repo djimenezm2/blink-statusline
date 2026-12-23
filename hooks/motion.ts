@@ -1,4 +1,4 @@
-import { POSES } from './companion'
+import { ARRIVALS, DEPARTURES, POSES, STEP_MS, TEXTS } from './companion'
 import type { Pose } from './companion'
 import { FRAMES, FRAME_MS } from './greeting'
 import type { Companion, Frame, Percents, View } from '../types'
@@ -48,29 +48,81 @@ export function createGreeter(whenOver: () => void) {
   }
 }
 
-/** Make the mover of the companion, which runs a timer only while it can move and its pose has more than one frame */
-export function createCompanion() {
+/**
+ * Give the steps from what the companion shows to another pose, first the way out of one and then the way in of the other
+ *
+ * A pose that was still arriving leaves from where it got to, and one that was still leaving comes back from there
+ */
+function wayTo(pose: Pose, { pose: shown, frame, move }: Companion): Companion[] {
+  const steps = (move: 'arrives' | 'leaves', of: Pose, from: number): Companion[] => {
+    const count = (move === 'arrives' ? ARRIVALS : DEPARTURES)[of]
+    return Array.from({ length: count }, (_, step) => ({ pose: of, frame: step, move })).slice(from)
+  }
+  if (move === 'leaves') {
+    if (pose === shown) return steps('arrives', pose, Math.round((1 - (frame + 1) / DEPARTURES[shown]) * ARRIVALS[pose]))
+    return [...steps('leaves', shown, frame + 1), ...steps('arrives', pose, 0)]
+  }
+  const gone = move === 'arrives' ? Math.round((1 - (frame + 1) / ARRIVALS[shown]) * DEPARTURES[shown]) : 0
+  return [...steps('leaves', shown, gone), ...steps('arrives', pose, 0)]
+}
+
+/**
+ * Make the mover of the companion, which runs a timer only while it can move and has something to move
+ *
+ * The given function returns a number from 0 to less than 1 to choose what the companion says
+ */
+export function createCompanion(random: () => number = Math.random) {
   let timer: { cancel: () => void } | undefined
   let current: Pose | undefined
+  let shown: Companion | undefined
   let couldMove = false
+  let said: string | undefined
+  const lastSaid = new Map<Pose, string | undefined>()
+  /** Choose a text of a pose, never the one it said the last time */
+  const choose = (pose: Pose) => {
+    const others = TEXTS[pose].filter(one => one !== lastSaid.get(pose))
+    said = others[Math.floor(random() * others.length)]
+    lastSaid.set(pose, said)
+  }
   return {
-    /** Show a pose, moving with the given clock or still on its first frame without one */
+    /** Go to a pose step by step with the given clock, or draw its first frame at once without one */
     take(pose: Pose, every: Every | undefined, show: (companion: Companion) => void) {
       const canMove = every !== undefined
       if (pose === current && canMove === couldMove) return
+      const way = every && shown && pose !== current ? wayTo(pose, shown) : []
       current = pose
       couldMove = canMove
+      choose(pose)
+      const draw = (next: Companion) => show((shown = { ...next, text: said }))
+      const repeat = () => {
+        timer?.cancel()
+        timer = undefined
+        const { frames, ms, still } = POSES[pose]
+        let frame = every ? 0 : still
+        draw({ pose, frame })
+        if (every && frames > 1) {
+          timer = every(ms, () => {
+            frame = (frame + 1) % frames
+            // What it types or thinks changes each time, and what it calls with stays
+            if (frame === 0 && (pose === 'works' || pose === 'thinks')) choose(pose)
+            draw({ pose, frame })
+          })
+        }
+      }
+      const [first, ...rest] = way
+      if (!every || !first) return repeat()
       timer?.cancel()
-      timer = undefined
-      let frame = 0
-      show({ pose, frame })
-      const { frames, ms } = POSES[pose]
-      if (every && frames > 1) timer = every(ms, () => show({ pose, frame: (frame = (frame + 1) % frames) }))
+      draw(first)
+      timer = every(STEP_MS, () => {
+        const next = rest.shift()
+        if (next) draw(next)
+        else repeat()
+      })
     },
-    /** Stop the timer, so the next pose starts again */
+    /** Stop the timer, so the next pose starts again without a way to it */
     stop() {
       timer?.cancel()
-      timer = current = undefined
+      timer = current = shown = undefined
     },
   }
 }
