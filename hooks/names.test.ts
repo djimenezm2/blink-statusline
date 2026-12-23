@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { fitCards } from './cards'
 import { COMPANION_WIDTH } from './companion'
-import { readComputer, createSessionName } from './names'
+import { createSessions, readComputer } from './names'
 import { widthOf } from './parts'
 import type { Part } from './parts'
 import { createReader } from './sources'
@@ -15,6 +15,10 @@ const VIEW: View = {
   history: { cpu: [22, 52, 92, 41], ram: [40, 47, 58, 53] }, session: 'Payments migration', computer: 'office-desktop',
 }
 const text = (row: Part[]) => row.map(part => part.text).join('')
+const nameReader = (engine: EngineInterface) => {
+  const read = createSessions(engine, '/sessions', 'linux')
+  return async () => (await read()).session
+}
 const top = (view: View, width: number) => text(fitCards(view, width, 5)!.rows[0]!)
 
 test('the names of the session and the computer end at the right edge, over the cards', async () => {
@@ -84,7 +88,7 @@ test('the name of the session is found among the open ones, follows its changes 
       read: async (path: string) => (reads.push(path), file(path).text),
     },
   } as unknown as EngineInterface
-  const read = createSessionName(engine, '/sessions')
+  const read = nameReader(engine)
 
   await expect(read()).rejects.toThrow()
   hasFolder = true
@@ -128,7 +132,7 @@ test('a conversation resumed after its window crashed takes the name of the new 
       read: async (path: string) => JSON.stringify(files.get(path.replace('/sessions/', ''))),
     },
   } as unknown as EngineInterface
-  const read = createSessionName(engine, '/sessions')
+  const read = nameReader(engine)
   expect(await read()).toBe('Old')
   files.set('20.json', { sessionId: 'one', name: 'New', mtimeMs: 5 })
   expect(await read()).toBe('New')
@@ -144,7 +148,7 @@ test('a window that resumes a conversation left by a crashed one takes its own n
       read: async (path: string) => JSON.stringify(files.get(path.replace('/sessions/', ''))),
     },
   } as unknown as EngineInterface
-  const read = createSessionName(engine, '/sessions')
+  const read = nameReader(engine)
   expect(await read()).toBe('First')
   id = 'two'
   expect(await read()).toBe('Old')
@@ -158,7 +162,7 @@ test('files that do not tell their session are read again only when they change'
     session: { id: async () => 'one' },
     fs: { list: async () => [{ name: '1.json', mtimeMs: 1 }, { name: '2.json', mtimeMs: 1 }], read: async () => (reads += 1, '{"renamed":"one"}') },
   } as unknown as EngineInterface
-  const read = createSessionName(engine, '/sessions')
+  const read = nameReader(engine)
   for (let i = 0; i < 5; i += 1) expect(await read()).toBe(undefined)
   expect(reads).toBe(2)
 })
@@ -183,4 +187,68 @@ test('both names stay whichever is read first', async () => {
     const { session, computer } = await reader.read()
     expect([session, computer]).toEqual(['Taxes', 'office'])
   }
+})
+
+/** The files of some open sessions, with the processes that still run and what the computer was asked */
+function openSessions(files: Record<string, object>, running: Record<number, string>) {
+  const asked: string[] = []
+  const engine = {
+    session: { id: async () => 'mine' },
+    process: {
+      run: async ([command]: string[]) => {
+        asked.push(command!)
+        const pids = Object.keys(running)
+        return { stdout: command === 'ps' ? pids.map(pid => `  ${pid}\n`).join('') : pids.map(pid => `"claude.exe","${pid}","Console","1","90,000 K"\r\n`).join('') }
+      },
+    },
+    fs: {
+      list: async () => Object.keys(files).map(name => ({ name, mtimeMs: 1 })),
+      read: async (path: string) => {
+        asked.push(path)
+        const pid = Number(path.match(/^\/proc\/(\d+)\/stat$/)?.[1])
+        if (!pid) return JSON.stringify(files[path.replace('/sessions/', '')])
+        if (!running[pid]) throw new Error('ENOENT')
+        return `${pid} (a (b) c) S ${'0 '.repeat(18)}${running[pid]} 0 0\n`
+      },
+    },
+  } as unknown as EngineInterface
+  return { engine, asked }
+}
+const waits = (sessionId: string, pid: number, since: number, more: object = {}) =>
+  ({ sessionId, pid, procStart: '77', cwd: '/home/ana/dev/shop', name: sessionId, status: 'waiting', waitingFor: 'permission prompt', statusUpdatedAt: since, ...more })
+
+test('the other sessions that wait are found, the oldest first, and not the ones that closed, work, ended or show a menu', async () => {
+  const files = {
+    '1.json': waits('mine', 1, 10), '2.json': waits('Taxes', 2, 50), '3.json': waits('Invoices', 3, 30), '4.json': waits('Closed', 4, 20),
+    '5.json': waits('Another program took its number', 5, 20), '6.json': waits('Works', 6, 20, { status: 'busy' }), '7.json': waits('Ended', 7, 20, { status: 'idle' }),
+    '8.json': waits('Menu', 8, 20, { waitingFor: 'dialog open' }), '9.json': waits('nameless', 9, 60, { name: undefined, waitingFor: 'input needed' }),
+  }
+  const { engine } = openSessions(files, { 1: '77', 2: '77', 3: '77', 5: '99', 6: '77', 7: '77', 8: '77', 9: '77' })
+  expect(await createSessions(engine, '/sessions', 'linux')()).toEqual({ session: 'mine', waiting: { names: ['Invoices', 'Taxes', 'shop'], since: 30 } })
+})
+
+test('the open sessions are found on macOS and Windows, and no process is looked for while nobody waits', async () => {
+  for (const [platform, command] of [['macos', 'ps'], ['windows', 'tasklist']] as const) {
+    const { engine, asked } = openSessions({ '2.json': waits('Taxes', 2, 50, { procStart: undefined }), '22.json': waits('Closed', 22, 20) }, { 2: 'x' })
+    expect((await createSessions(engine, '/sessions', platform)()).waiting).toEqual({ names: ['Taxes'], since: 50 })
+    expect(asked.includes(command)).toBe(true)
+    const quiet = openSessions({ '2.json': waits('Taxes', 2, 50, { status: 'idle' }) }, { 2: 'x' })
+    expect((await createSessions(quiet.engine, '/sessions', platform)()).waiting).toBe(undefined)
+    expect(quiet.asked).toEqual(['/sessions/2.json'])
+  }
+})
+
+test('the sessions that wait are named under the names, at the right edge', async () => {
+  const said = (names: string[], width = 170, more: Partial<View> = {}) => {
+    const { rows, hasCompanion } = fitCards({ ...VIEW, ...more, waiting: { names, seconds: 200 } }, width, 4)!
+    expect(rows.map(row => widthOf(row) + (hasCompanion ? COMPANION_WIDTH + 1 : 0))).toEqual(Array(4).fill(width))
+    return text(rows[1]!).split(/ {2,}/).at(-1)
+  }
+  expect(said(['Taxes'])).toBe('Taxes needs you, waiting 3m')
+  expect(said(['Taxes', 'Invoices'])).toBe('Taxes and Invoices need you, waiting 3m')
+  expect(said(['Taxes', 'Invoices', 'Shop', 'Site'])).toBe('Taxes, Invoices and 2 more need you, waiting 3m')
+  expect(said(['Taxes'], 170, { session: undefined, computer: undefined })).toBe('Taxes needs you, waiting 3m')
+  // With less room it says less, and never goes over the edge
+  const ways = Array.from({ length: 80 }, (_, i) => said(['Taxes', 'Invoices', 'Shop'], 175 - i)).filter((way, i, all) => /need/.test(way!) && all.indexOf(way) === i)
+  expect(ways).toEqual(['Taxes, Invoices and 1 more need you, waiting 3m', 'Taxes and 2 more need you, waiting 3m', 'Taxes and 2 more need you', '3 need you'])
 })

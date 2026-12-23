@@ -90,6 +90,26 @@ function namesRow({ session, computer }: View, width: number): Part[] | undefine
   ]
 }
 
+/** The color of the sessions that wait for the person */
+const CALL = '#ffd74c'
+
+/** Say which sessions wait for the person in the longest way that fits, or undefined where none does */
+function waitingRow({ waiting }: View, width: number): Part[] | undefined {
+  if (!waiting) return undefined
+  const { names, seconds } = waiting
+  const called = (text: string): Part => ({ text, color: CALL, isBold: true })
+  const list = (count: number): Part[] => {
+    const [first, second] = names
+    if (names.length === 1) return [called(first!), label(' needs you')]
+    if (count === 1) return [called(first!), label(` and ${names.length - 1} more need you`)]
+    const others = names.length - 2
+    return [called(first!), label(others ? ', ' : ' and '), called(second!), label(`${others ? ` and ${others} more` : ''} need you`)]
+  }
+  const time = label(`, waiting ${shortTime(seconds)}`)
+  const ways = [[...list(2), time], [...list(1), time], list(1), [called(`${names.length}`), label(names.length === 1 ? ' needs you' : ' need you')]]
+  return ways.find(way => widthOf(way) <= width)
+}
+
 /** Place blocks with the same number of rows side by side */
 const beside = (blocks: Part[][][]): Part[][] =>
   Array.from({ length: CARD_ROWS }, (_, row) => blocks.flatMap((block, i) => (i === 0 ? block[row]! : [plain(' '), ...block[row]!])))
@@ -98,7 +118,8 @@ const beside = (blocks: Part[][][]): Part[][] =>
  * Place every card side by side and tell whether the companion fits beside them, or give undefined when the cards do
  * not fit in the given columns and rows
  *
- * The names of the session and the computer go over them at the right edge. In a narrower terminal the names are cut
+ * The names of the session and the computer go over them at the right edge, with the sessions that wait for the person
+ * below. In a narrower terminal the names are cut
  * first, then the charts get shorter, then the companion leaves and at last the names
  */
 export function fitCards(view: View, width: number, maxRows: number): { rows: Part[][]; hasCompanion: boolean } | undefined {
@@ -114,11 +135,11 @@ export function fitCards(view: View, width: number, maxRows: number): { rows: Pa
     ])
     const free = width - widthOf(rows[0]!) - (hasCompanion ? COMPANION_WIDTH + 1 : 0)
     if (free < 0) return undefined
-    if (!isNamed) return { rows, hasCompanion }
-    const names = namesRow(view, free - NAMES_GAP)
+    const names = isNamed ? namesRow(view, free - NAMES_GAP) : []
     if (!names) return undefined
-    const [edge, ...others] = rows as [Part[], ...Part[][]]
-    return { rows: [[...edge, space(free - widthOf(names)), ...names], ...others.map(row => [...row, space(free)])], hasCompanion }
+    const beyond = [names, waitingRow(view, free - NAMES_GAP) ?? []]
+    if (beyond.every(row => row.length === 0)) return { rows, hasCompanion }
+    return { rows: rows.map((row, i) => [...row, space(free - widthOf(beyond[i] ?? [])), ...(beyond[i] ?? [])]), hasCompanion }
   }
   return form(CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, false) ??
     form(SHORT_CHART_LENGTH, false, false)
