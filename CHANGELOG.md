@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.3.2...v1.4.0) (2026-12-23)
+
+
+### Features
+
+* wake the companion while a message is written ([#17](https://github.com/djimenezm2/claude-code-statusline/issues/17)) ([e88bd0f](https://github.com/djimenezm2/claude-code-statusline/commit/e88bd0ff42b6faee71c6fb7a982f7cb627e6354e))
+
 ## [1.3.2](https://github.com/djimenezm2/claude-code-statusline/compare/v1.3.1...v1.3.2) (2026-12-23)
 
 
