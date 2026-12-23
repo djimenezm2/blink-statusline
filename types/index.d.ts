@@ -7,8 +7,21 @@ export type Branch = { name: string; staged: number; modified: number; untracked
 /** The name of a way to draw the status line */
 export type StyleName = 'original' | 'cards'
 
+/** A city whose time and weather are shown */
+export type Place = { city: string; region?: string; country?: string; latitude: number; longitude: number; timezone: string }
+
+/** What the sky looks like */
+export type Sky = 'sun' | 'moon' | 'sunAndClouds' | 'moonAndClouds' | 'clouds' | 'fog' | 'rain' | 'storm' | 'snow'
+
 /** What the person chose for every session of the computer */
-export type Choices = { style: StyleName; hasCompanion: boolean }
+export type Choices = {
+  style: StyleName
+  hasCompanion: boolean
+  /** The city of the person, off when they want none, and absent until they choose */
+  place?: Place | 'off'
+  /** Whether the icons come from the Nerd Fonts, which the terminal needs to have */
+  hasFontIcons?: boolean
+}
 
 /** What the companion does and the frame of it on screen, which is a step of its way in or out while it changes */
 export type Companion = {
@@ -31,8 +44,10 @@ export type View = Choices & {
   session?: string
   /** The name of the computer, absent until it is read */
   computer?: string
-  /** The other sessions of the computer that stopped to ask something, the oldest first, and how long that one waits */
-  waiting?: { names: string[]; seconds: number }
+  /** The hour and the minutes in the city of the person, or in the time zone of the computer without one */
+  time?: string
+  /** The weather of the city, absent until it is read */
+  weather?: { sky: Sky; degrees: number }
   effort?: string
   isFast: boolean
   /** Whether the person asked for less motion */

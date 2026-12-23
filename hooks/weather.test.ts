@@ -1,0 +1,193 @@
+import type { EngineInterface } from 'claude-code'
+import { expect, test } from 'claude-code/testing'
+
+import { fitCards } from './cards'
+import { COMPANION_WIDTH } from './companion'
+import { widthOf } from './parts'
+import type { Part } from './parts'
+import { createReader } from './sources'
+import { askedOf, choicesFrom } from './styles'
+import { findCity, readWeather, skyOf, timeIn, wholeName } from './weather'
+import type { Place, Sky, View } from '../types'
+
+const LIMA: Place = { city: 'Lima', region: 'Lima Province', country: 'Peru', latitude: -12.04, longitude: -77.03, timezone: 'America/Lima' }
+const VIEW: View = {
+  style: 'cards', hasCompanion: true, model: 'Opus 5.6', effort: 'high', isFast: false, isStill: false, path: '~/dev/my-app', seconds: 7800, cost: 12.5,
+  branch: null, percents: { context: 31, sevenDay: 88, ram: 53, swap: 19, cpu: 41, disk: 49 }, resets: { sevenDay: 388800 },
+  history: { cpu: [22, 52, 92, 41], ram: [40, 47, 58, 53] }, session: 'Payments', computer: 'office-desktop',
+  time: '14:32', weather: { sky: 'sun', degrees: 19 }, place: LIMA,
+}
+const text = (row: Part[]) => row.map(part => part.text).join('')
+
+/** Sessions that share what is saved, with a clock moved by hand and a service that answers what it is told */
+function service(answer: (url: string) => unknown) {
+  const store = new Map<string, unknown>()
+  const versions = new Map<string, number>()
+  const asked: string[] = []
+  const clock = { now: 1_000_000_000 }
+  const engine = {
+    clock: { now: async () => clock.now },
+    store: {
+      get: async (key: string, options?: object) => (options ? { value: store.get(key), version: versions.get(key) ?? 0 } : store.get(key)),
+      set: async (key: string, value: unknown, options?: { ifVersion: number }) => {
+        const version = versions.get(key) ?? 0
+        if (options && options.ifVersion !== version) return { isSet: false, version }
+        store.set(key, value)
+        versions.set(key, version + 1)
+        return { isSet: true, version: version + 1 }
+      },
+    },
+    http: {
+      fetch: async (url: string) => {
+        asked.push(url)
+        const body = answer(url)
+        return body === undefined ? { ok: false, status: 503, text: '' } : { ok: true, status: 200, text: JSON.stringify(body) }
+      },
+    },
+  } as unknown as EngineInterface
+  return { engine, asked, clock, store }
+}
+const weatherOf = (degrees: number, code = 0, isDay = 1) => ({ current: { temperature_2m: degrees, weather_code: code, is_day: isDay } })
+const MINUTE = 60_000
+
+test('the end of each row at the right has the names, the time with the weather, and the city', async () => {
+  const ends = (view: View, width = 170) => {
+    const { rows, hasCompanion } = fitCards(view, width, 4)!
+    expect(rows.map(row => widthOf(row) + (hasCompanion ? COMPANION_WIDTH + 1 : 0))).toEqual(Array(4).fill(width))
+    return rows.slice(0, 3).map(row => text(row).split(/ {2,}/).at(-1))
+  }
+  expect(ends(VIEW)).toEqual(['Payments │ office-desktop', '14:32 · ☀ 19°', 'Lima, Peru'])
+  expect(ends({ ...VIEW, hasFontIcons: true })[1]).toBe('\u{f0150} 14:32 · \u{f0599} 19°')
+  expect(ends({ ...VIEW, weather: undefined })[1]).toBe('14:32')
+  expect(ends({ ...VIEW, weather: undefined, place: undefined })).toEqual(['Payments │ office-desktop', '14:32', 'Set your city with /statusline weather <city>'])
+  const isOff = ends({ ...VIEW, weather: undefined, place: 'off' })
+  expect([isOff[1], isOff[2]!.trim()]).toEqual(['14:32', ''])
+})
+
+test('with less room the country goes first, and nothing goes over the edge', async () => {
+  const seen: string[] = []
+  for (let width = 170; width >= 88; width -= 1) {
+    const fit = fitCards({ ...VIEW, session: undefined, computer: undefined }, width, 4)
+    if (!fit) continue
+    expect(fit.rows.every(row => widthOf(row) + (fit.hasCompanion ? COMPANION_WIDTH + 1 : 0) <= width)).toBe(true)
+    const [clock, city] = [1, 2].map(row => text(fit.rows[row]!))
+    const said = [/19°$/.test(clock!) ? 'weather' : /14:32$/.test(clock!) ? 'time' : '', /Peru$/.test(city!) ? 'country' : /Lima$/.test(city!) ? 'city' : ''].join(' ')
+    if (!seen.includes(said)) seen.push(said)
+  }
+  expect(seen).toEqual(['weather country', 'time country', 'time city', ' city', ' '])
+})
+
+test('an icon of the Nerd Fonts counts as one column', async () => {
+  expect(widthOf([{ text: '\u{f0599} 19°' }])).toBe(5)
+  expect(widthOf([{ text: '支付' }])).toBe(4)
+})
+
+test('every code of the weather has its sky', async () => {
+  const skies: [Sky, number[]][] = [
+    ['sun', [0, 1]], ['sunAndClouds', [2]], ['clouds', [3]], ['fog', [45, 48]], ['rain', [51, 57, 61, 67, 80, 82]], ['snow', [71, 77, 85, 86]], ['storm', [95, 96, 97, 99]],
+  ]
+  for (const [sky, codes] of skies) expect(codes.map(code => skyOf(code, true))).toEqual(codes.map(() => sky))
+  expect([0, 2, 3].map(code => skyOf(code, false))).toEqual(['moon', 'moonAndClouds', 'clouds'])
+})
+
+test('the time is the one of the city', async () => {
+  const noon = Date.UTC(2026, 11, 23, 12, 5)
+  expect(timeIn(noon, 'America/Lima')).toBe('07:05')
+  expect(timeIn(noon, 'Asia/Tokyo')).toBe('21:05')
+  expect(timeIn(noon, 'Nowhere/Known')).toBe(timeIn(noon))
+  expect(timeIn(noon)).toMatch(/^\d\d:\d\d$/)
+})
+
+test('a city is found by its name, and one that is not brings a similar one', async () => {
+  const found = { name: 'Lima', admin1: 'Lima Province', country: 'Peru', latitude: -12.04, longitude: -77.03, timezone: 'America/Lima' }
+  const { engine, asked } = service(url => (/name=(Lima|Lima%2C%20Peru)&/.test(url) ? { results: [found] } : { generationtime_ms: 1 }))
+  expect(await findCity(engine, 'Lima, Peru')).toEqual({ place: LIMA })
+  expect(wholeName(LIMA)).toBe('Lima, Lima Province, Peru')
+  expect(await findCity(engine, 'Limaa')).toEqual({ similar: LIMA })
+  asked.length = 0
+  expect(await findCity(engine, 'Xyzxyzxyz')).toEqual({})
+  expect(asked.length).toBe(4)
+  await expect(findCity(service(() => undefined).engine, 'Lima')).rejects.toThrow('503')
+})
+
+test('one session asks for the weather every half hour and the others use it', async () => {
+  let degrees = 18.6
+  const { engine, asked, clock } = service(() => weatherOf(degrees))
+  expect(await readWeather(engine, LIMA)).toEqual({ sky: 'sun', degrees: 19 })
+  expect(asked[0]).toContain('latitude=-12.04&longitude=-77.03&current=temperature_2m%2Cweather_code%2Cis_day')
+  degrees = 12
+  clock.now += 29 * MINUTE
+  for (let session = 0; session < 5; session += 1) expect((await readWeather(engine, LIMA))?.degrees).toBe(19)
+  expect(asked.length).toBe(1)
+  clock.now += MINUTE
+  expect((await readWeather(engine, LIMA))?.degrees).toBe(12)
+  // Several sessions that find it old at the same time ask once
+  clock.now += 31 * MINUTE
+  await Promise.all(Array.from({ length: 5 }, () => readWeather(engine, LIMA)))
+  expect(asked.length).toBe(3)
+  // Another city is asked for at once
+  expect((await readWeather(engine, { ...LIMA, latitude: 1 }))?.degrees).toBe(12)
+  expect(asked.length).toBe(4)
+})
+
+test('without an answer the last weather stays for two hours, and the service is asked again every five minutes', async () => {
+  let isUp = true
+  const { engine, asked, clock } = service(() => (isUp ? weatherOf(20) : undefined))
+  await readWeather(engine, LIMA)
+  isUp = false
+  for (let minute = 0; minute < 119; minute += 1) {
+    clock.now += MINUTE
+    expect((await readWeather(engine, LIMA))?.degrees).toBe(20)
+  }
+  expect(asked.length).toBe(1 + Math.floor((119 - 30) / 5) + 1)
+  clock.now += MINUTE
+  expect(await readWeather(engine, LIMA)).toBe(undefined)
+  isUp = true
+  clock.now += 5 * MINUTE
+  expect((await readWeather(engine, LIMA))?.degrees).toBe(20)
+  // An answer without the weather counts as none
+  const odd = service(() => ({ current: {} }))
+  expect(await readWeather(odd.engine, LIMA)).toBe(undefined)
+})
+
+test('the command takes a city of several words, and a saved city that is not whole does not count', async () => {
+  expect(askedOf('weather')).toEqual({ kind: 'weather' })
+  for (const off of ['off', 'OFF']) expect(askedOf(`weather ${off}`)).toEqual({ kind: 'weather', city: 'off' })
+  expect(askedOf('weather on')).toEqual({ kind: 'weather' })
+  expect(askedOf('weather  New   York, United States ')).toEqual({ kind: 'weather', city: 'New York, United States' })
+  expect(askedOf('icons nerd')).toEqual({ kind: 'icons', hasFontIcons: true })
+  expect(askedOf('icons simple')).toEqual({ kind: 'icons', hasFontIcons: false })
+  expect(askedOf('icons other')).toBe(undefined)
+  expect(choicesFrom({ place: LIMA, hasFontIcons: true })).toEqual({ style: 'cards', hasCompanion: true, place: LIMA, hasFontIcons: true })
+  expect(choicesFrom({ place: 'off' }).place).toBe('off')
+  expect(choicesFrom({ place: { city: 'Lima' } }).place).toBe(undefined)
+})
+
+test('no service is asked without a city, and the weather of another city leaves at once', async () => {
+  const { engine, asked, store } = service(() => weatherOf(20))
+  Object.assign(engine, {
+    session: { info: async () => ({ platform: 'linux' }), id: async () => 'one', model: async () => 'claude-opus-5-6', cwd: async () => '/a', usage: async () => ({ rateLimits: [], startedAt: 0, context: {} }) },
+    env: { get: async () => undefined }, settings: { read: async () => ({}) }, process: { run: async () => ({ stdout: '' }) },
+    fs: { list: async () => [], stat: async () => ({ mtimeMs: 1 }), read: async () => '' },
+  })
+  const reader = await createReader(engine)
+  const readTimes = async (times: number) => {
+    let view = await reader.read()
+    for (let i = 1; i < times; i += 1) {
+      for (let j = 0; j < 30; j += 1) await Promise.resolve()
+      view = await reader.read()
+    }
+    return view
+  }
+  const before = await readTimes(12)
+  expect([before.weather, before.place, asked.length]).toEqual([undefined, undefined, 0])
+  store.set('choices', { style: 'cards', hasCompanion: true, place: LIMA })
+  const after = await readTimes(12)
+  expect([after.weather?.degrees, after.place, asked.length]).toEqual([20, LIMA, 1])
+  expect(after.time).toBe(timeIn(1_000_000_000, 'America/Lima'))
+  const chosen = { style: 'cards', hasCompanion: true, place: { ...LIMA, latitude: 5, timezone: 'Asia/Tokyo' } } as const
+  store.set('choices', chosen)
+  reader.noteChoices(chosen)
+  const other = await reader.read()
+  expect(other.time).toBe(timeIn(1_000_000_000, 'Asia/Tokyo'))
+})

@@ -21,6 +21,38 @@ test('a style chosen in a session without a status line is saved', async ($, on)
   expect(saved).toEqual({ style: 'cards', hasCompanion: false })
 })
 
+test('a city is chosen with the command, which tells the one it found, and stays when it is not found', async ($, on) => {
+  let saved: unknown
+  let isUp = true
+  on('store.get', () => ({ value: saved }))
+  on('store.set', (_, e) => {
+    saved = e.value
+    return { value: undefined }
+  })
+  on('http.fetch', (_, e) => {
+    const found = { name: 'Lima', admin1: 'Lima Province', country: 'Peru', latitude: -12.04, longitude: -77.03, timezone: 'America/Lima' }
+    const text = JSON.stringify(/name=Lima&/.test(e.url) ? { results: [found] } : {})
+    return { value: isUp ? { ok: true, status: 200, headers: {}, text } : { ok: false, status: 500, headers: {}, text: '' } } as never
+  })
+  const run = async (args: string) => (await $.command.run({ ...TYPED, args })).text
+  expect(await run('weather')).toContain('No city is chosen yet')
+  const answer = await run('weather Lima')
+  expect(answer).toContain('Weather for Lima, Lima Province, Peru')
+  expect(answer).toContain('Weather data by Open-Meteo.com')
+  const chosen = saved
+  expect((chosen as View).place).toEqual({ city: 'Lima', region: 'Lima Province', country: 'Peru', latitude: -12.04, longitude: -77.03, timezone: 'America/Lima' })
+  expect(await run('weather Limaa')).toBe('No city is called Limaa. Did you mean Lima, Lima Province, Peru?')
+  expect(await run('weather Xyzxyz')).toContain('so nothing changed')
+  isUp = false
+  expect(await run('weather Lima')).toContain('did not answer')
+  expect(saved).toEqual(chosen)
+  // The other choices keep the city
+  await run('icons nerd')
+  expect(saved).toEqual({ ...(chosen as object), hasFontIcons: true })
+  await run('weather off')
+  expect((saved as View).place).toBe('off')
+})
+
 test('a computer where nobody chose starts with the cards, and keeps the original where it was chosen', async ($, on) => {
   let saved: unknown
   on('store.get', () => ({ value: saved }))

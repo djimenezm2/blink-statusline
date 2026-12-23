@@ -103,11 +103,13 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 | `/statusline style cards` | Blocks of color, with the last fifteen seconds of the processor and the memory, and Blink as a companion, which is the style everyone starts with |
 | `/statusline style original` | Rows with aligned columns |
 | `/statusline companion off` | Hides the companion of the cards, and `on` brings it back |
+| `/statusline weather <city>` | Shows the time and the weather of a city, such as `/statusline weather Cartagena, Colombia`. It answers with the city it found, and `off` hides the weather |
+| `/statusline icons nerd` | Draws the clock and the weather with icons, in a terminal with one of the [Nerd Fonts](https://www.nerdfonts.com/), and `simple` goes back to plain symbols |
 | `/statusline hello` | Plays the greeting again |
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The cards take four rows and the whole width of the terminal, with the name of the session and the one of the computer at the top right, such as `Payments │ office-desktop`. When another session of the computer stops to ask you something, a permission or a question, its name comes out below them, such as `Taxes needs you, waiting 3m`, and leaves when you answer. In a narrower terminal the names are cut first, then the charts show ten seconds, then Blink leaves and then the names. Under about 95 columns the original style is drawn.
+The cards take four rows and the whole width of the terminal, with the name of the session and the one of the computer at the top right, such as `Payments │ office-desktop`. Below go the time and, once you choose a city, its weather in degrees Celsius. In a narrower terminal the names are cut first, then the charts show ten seconds, then Blink leaves and then the names. Under about 95 columns the original style is drawn.
 
 In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
 
@@ -154,9 +156,11 @@ Rules to save:
 
 ## Privacy
 
-The status line reads everything on your computer and sends nothing anywhere.
+The status line reads everything on your computer and sends nothing anywhere, except when you choose a city for the weather. Then it asks [Open-Meteo](https://open-meteo.com/) for that city, or for similar names when it finds none, and for the weather of its coordinates every half hour while a session is open, once for the whole computer. Open-Meteo receives the city, the coordinates and the internet address of the computer. It is free for non-commercial use, under [its terms](https://open-meteo.com/en/terms), and `/statusline weather off` stops it.
 
-The name of the session, and which other sessions wait for you, are read from the files Claude Code keeps about the open sessions in `~/.claude/sessions`. While one waits, the status line also checks that its process is still running. A session without a name there shows only the name of the computer.
+Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The temperature is rounded.
+
+The name of the session is read from the files Claude Code keeps about the open sessions in `~/.claude/sessions`. A session without a name there shows only the name of the computer.
 
 The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` is set, as described above. Only then the email and the organization of your account are read from `.claude.json`, the file where Claude Code keeps your sign-in, and written in those files to tell your accounts apart. The status line does not show them or send them anywhere, but what Claude reads from those files becomes part of its conversation. The status line also checks whether the variables that sign in with a token, a key or another provider are set, and does not keep or show their values.
 

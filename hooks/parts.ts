@@ -22,7 +22,6 @@ export const onCard = (parts: Part[]): Part[] =>
 /** Count the terminal columns some parts take, two for each wide character */
 export function widthOf(parts: Part[]): number {
   const text = parts.map(part => part.text).join('')
-  if (!WIDE.test(text)) return text.length
   return [...text].reduce((columns, letter) => columns + (WIDE.test(letter) ? 2 : 1), 0)
 }
 
