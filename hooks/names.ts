@@ -12,6 +12,9 @@ export async function readComputer($: EngineInterface, platform: string | undefi
   return cleanName(name?.split('.')[0])
 }
 
+/** How many readings go by before the processes of the same waiting sessions are looked for again */
+const READINGS_PER_CHECK = 6
+
 /** What the file of an open session tells about it */
 type Session = {
   id?: string
@@ -34,7 +37,7 @@ function sessionFrom(text: string): Session {
     name: cleanName(name),
     folder: typeof cwd === 'string' ? cleanName(cwd.split(/[\\/]/).filter(Boolean).at(-1)) : undefined,
     pid: Number.isInteger(pid) ? pid : undefined,
-    startTick: procStart === undefined ? undefined : String(procStart),
+    startTick: procStart == null ? undefined : String(procStart),
     ...(isWaiting ? { waitsSince: statusUpdatedAt } : {}),
   }
 }
@@ -68,6 +71,8 @@ async function onlyOpen($: EngineInterface, platform: string | undefined, sessio
  */
 export function createSessions($: EngineInterface, folder: string, platform: string | undefined) {
   const known = new Map<string, Session & { mtimeMs: number }>()
+  /** The processes last looked for, with the ones that were open and the readings left until the next look */
+  let checked: { pids: string; open: Set<number | undefined>; left: number } = { pids: '', open: new Set(), left: 0 }
 
   return async (): Promise<{ session?: string; waiting?: { names: string[]; since: number } }> => {
     const id = await $.session.id()
@@ -86,7 +91,13 @@ export function createSessions($: EngineInterface, folder: string, platform: str
     // A window that closed badly leaves its file, so the last one written counts
     const session = all.filter(one => one.id === id).sort((a, b) => b.mtimeMs - a.mtimeMs)[0]?.name
     const others = all.filter(one => one.id !== id && one.waitsSince !== undefined && (one.name ?? one.folder))
-    const waiting = (await onlyOpen($, platform, others).catch(() => [])).sort((a, b) => a.waitsSince! - b.waitsSince!)
+    const pids = others.map(one => one.pid).join()
+    if (pids !== checked.pids || checked.left === 0) {
+      const open = await onlyOpen($, platform, others).catch(() => [])
+      checked = { pids, open: new Set(open.map(one => one.pid)), left: READINGS_PER_CHECK }
+    }
+    checked.left -= 1
+    const waiting = others.filter(one => checked.open.has(one.pid)).sort((a, b) => a.waitsSince! - b.waitsSince!)
     return { session, ...(waiting[0] ? { waiting: { names: waiting.map(one => (one.name ?? one.folder)!), since: waiting[0].waitsSince! } } : {}) }
   }
 }

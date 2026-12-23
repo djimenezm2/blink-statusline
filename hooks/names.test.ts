@@ -238,11 +238,30 @@ test('the open sessions are found on macOS and Windows, and no process is looked
   }
 })
 
+test('the processes are not looked for again on every reading while the same sessions wait', async () => {
+  const files: Record<string, object> = { '2.json': waits('Taxes', 2, 50) }
+  const running: Record<number, string> = { 2: '77', 3: '77' }
+  const { engine, asked } = openSessions(files, running)
+  const read = createSessions(engine, '/sessions', 'macos')
+  for (let i = 0; i < 6; i += 1) expect((await read()).waiting?.names).toEqual(['Taxes'])
+  expect(asked.filter(one => one === 'ps').length).toBe(1)
+  // Another session that waits is looked for at once, and one that closed is noticed later
+  files['3.json'] = waits('Invoices', 3, 60)
+  expect((await read()).waiting?.names).toEqual(['Taxes', 'Invoices'])
+  delete running[2]
+  for (let i = 0; i < 6; i += 1) await read()
+  expect((await read()).waiting?.names).toEqual(['Invoices'])
+})
+
 test('the sessions that wait are named under the names, at the right edge', async () => {
   const said = (names: string[], width = 170, more: Partial<View> = {}) => {
     const { rows, hasCompanion } = fitCards({ ...VIEW, ...more, waiting: { names, seconds: 200 } }, width, 4)!
-    expect(rows.map(row => widthOf(row) + (hasCompanion ? COMPANION_WIDTH + 1 : 0))).toEqual(Array(4).fill(width))
-    return text(rows[1]!).split(/ {2,}/).at(-1)
+    const said = text(rows[1]!).split(/ {2,}/).at(-1)
+    const widths = rows.map(row => widthOf(row) + (hasCompanion ? COMPANION_WIDTH + 1 : 0))
+    // The notice ends at the edge, and without it nothing goes over
+    if (/need/.test(said!)) expect(widths).toEqual(Array(4).fill(width))
+    else expect(Math.max(...widths) <= width).toBe(true)
+    return said
   }
   expect(said(['Taxes'])).toBe('Taxes needs you, waiting 3m')
   expect(said(['Taxes', 'Invoices'])).toBe('Taxes and Invoices need you, waiting 3m')
@@ -250,5 +269,10 @@ test('the sessions that wait are named under the names, at the right edge', asyn
   expect(said(['Taxes'], 170, { session: undefined, computer: undefined })).toBe('Taxes needs you, waiting 3m')
   // With less room it says less, and never goes over the edge
   const ways = Array.from({ length: 80 }, (_, i) => said(['Taxes', 'Invoices', 'Shop'], 175 - i)).filter((way, i, all) => /need/.test(way!) && all.indexOf(way) === i)
-  expect(ways).toEqual(['Taxes, Invoices and 1 more need you, waiting 3m', 'Taxes and 2 more need you, waiting 3m', 'Taxes and 2 more need you', '3 need you'])
+  expect(ways).toEqual(['Taxes, Invoices and 1 more need you, waiting 3m', 'Taxes and 2 more need you, waiting 3m', 'Taxes and 2 more need you', '3 sessions need you'])
+  // A long name is cut, and it is never changed for a number when only one waits
+  const long = Array.from({ length: 80 }, (_, i) => said(['Review the invoices of June'], 175 - i)).filter(way => /need/.test(way!))
+  expect(long[0]).toBe('Review the invoices of June needs you, waiting 3m')
+  expect(long.includes('Review the inv… needs you')).toBe(true)
+  expect(long.every(way => /^Revie/.test(way!))).toBe(true)
 })

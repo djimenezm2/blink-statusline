@@ -156,7 +156,7 @@ Rules to save:
 
 The status line reads everything on your computer and sends nothing anywhere.
 
-The name of the session, and which other sessions wait for you, are read from the files Claude Code keeps about the open sessions in `~/.claude/sessions`. A session without a name there shows only the name of the computer.
+The name of the session, and which other sessions wait for you, are read from the files Claude Code keeps about the open sessions in `~/.claude/sessions`. While one waits, the status line also checks that its process is still running. A session without a name there shows only the name of the computer.
 
 The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` is set, as described above. Only then the email and the organization of your account are read from `.claude.json`, the file where Claude Code keeps your sign-in, and written in those files to tell your accounts apart. The status line does not show them or send them anywhere, but what Claude reads from those files becomes part of its conversation. The status line also checks whether the variables that sign in with a token, a key or another provider are set, and does not keep or show their values.
 

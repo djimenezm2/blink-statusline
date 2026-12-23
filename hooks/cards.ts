@@ -106,8 +106,13 @@ function waitingRow({ waiting }: View, width: number): Part[] | undefined {
     return [called(first!), label(others ? ', ' : ' and '), called(second!), label(`${others ? ` and ${others} more` : ''} need you`)]
   }
   const time = label(`, waiting ${shortTime(seconds)}`)
-  const ways = [[...list(2), time], [...list(1), time], list(1), [called(`${names.length}`), label(names.length === 1 ? ' needs you' : ' need you')]]
-  return ways.find(way => widthOf(way) <= width)
+  const whole = [[...list(2), time], [...list(1), time], list(1)].find(way => widthOf(way) <= width)
+  if (whole) return whole
+  const [first, words] = list(1) as [Part, Part]
+  const room = width - widthOf([words])
+  if (room >= SHORTEST_SESSION) return [{ ...first, text: cutEnd(first.text, room) }, words]
+  const count = [called(`${names.length} sessions`), label(' need you')]
+  return names.length > 1 && widthOf(count) <= width ? count : undefined
 }
 
 /** Place blocks with the same number of rows side by side */
@@ -118,9 +123,9 @@ const beside = (blocks: Part[][][]): Part[][] =>
  * Place every card side by side and tell whether the companion fits beside them, or give undefined when the cards do
  * not fit in the given columns and rows
  *
- * The names of the session and the computer go over them at the right edge, with the sessions that wait for the person
- * below. In a narrower terminal the names are cut
- * first, then the charts get shorter, then the companion leaves and at last the names
+ * The names of the session and the computer go over them at the right edge, and the sessions that wait go below the
+ * names. In a narrower terminal the names are cut first, then the charts get shorter, then the companion leaves and at
+ * last the names
  */
 export function fitCards(view: View, width: number, maxRows: number): { rows: Part[][]; hasCompanion: boolean } | undefined {
   if (maxRows < CARD_ROWS) return undefined
