@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/djimenezm2/claude-code-statusline/compare/v1.5.0...v1.5.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* give every card the same color and remove the strip below them ([#21](https://github.com/djimenezm2/claude-code-statusline/issues/21)) ([5b11371](https://github.com/djimenezm2/claude-code-statusline/commit/5b1137158306426b7e8367ddf3b9916be0408f07))
+
 ## [1.5.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.4.0...v1.5.0) (2026-12-23)
 
 
