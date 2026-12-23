@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* animate Blink between poses and share the plan limits by account ([#19](https://github.com/djimenezm2/claude-code-statusline/issues/19)) ([588ce4f](https://github.com/djimenezm2/claude-code-statusline/commit/588ce4fe9fc57312903fbd858d937942cbbb24d1))
+
 ## [1.4.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.3.2...v1.4.0) (2026-12-23)
 
 
