@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
+import { fitCards } from './cards'
 import type { View } from '../types'
 
 const TYPED = { command: 'statusline', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 150 } } as const
@@ -88,6 +89,17 @@ for (const style of ['cards', 'original'] as const)
     expect([place?.justifyContent, place?.width]).toEqual(['flex-end', BAND.bodyColumns])
     expect(await folderPlace({ hasSurvey: true })).toBe(undefined)
   })
+
+test('the names over the cards reach the right edge of the status line', async ($, on) => {
+  const view = { ...VIEW, session: 'Payments migration', computer: 'office-desktop' }
+  await onScreen($, on, view)
+  const isWhole = (columns: number) => fitCards(view, columns, 5)?.rows[0]!.some(part => part.text === view.session) === true
+  let columns = 40
+  while (!isWhole(columns)) columns += 1
+  const ui = await $.ui.mount({ ...SURFACE, component: 'StatusLine', requestId: 'line', props: { ...LINE, columns } } as never)
+  expect(await ui.find({ text: /^Payments migration$/ })).not.toBe(undefined)
+  await ui.unmount()
+})
 
 test('the companion wakes up while something is written, and sleeps again a minute after the last letter', async ($, on) => {
   const clock = mock.clock(on)

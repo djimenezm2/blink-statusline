@@ -5,6 +5,7 @@ import {
   busyBetween, MACHINE_COMMANDS, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings,
 } from './machine'
 import type { Ticks } from './machine'
+import { createSessionName, readComputer } from './names'
 import { modelName, parseGit, savedEffort, shortPath } from './session'
 import { choicesFrom, DEFAULTS } from './styles'
 import { createSharedLimits, limitsOf } from './usage'
@@ -109,6 +110,7 @@ export async function createReader($: EngineInterface, isStill = false) {
   ])
   const home = (platform === 'windows' ? windowsHome : unixHome) ?? unixHome
   const shared = usageFolder ? await createSharedLimits($, usageFolder, `${configFolder || home}/.claude.json`) : undefined
+  const readSessionName = createSessionName($, `${configFolder || `${home}/.claude`}/sessions`)
   const history: NonNullable<View['history']> = { cpu: [], ram: [] }
   let choices = await readChoices($).catch(() => DEFAULTS)
   const running = new Set<string>()
@@ -119,6 +121,7 @@ export async function createReader($: EngineInterface, isStill = false) {
   let branch: View['branch']
   let machine: Machine = {}
   let disk: number | undefined
+  let names: Pick<View, 'session' | 'computer'> = {}
 
   const apart = (name: string, everyCalls: number, start: () => Promise<unknown>) => {
     if (calls % everyCalls !== 0 || running.has(name)) return
@@ -142,6 +145,15 @@ export async function createReader($: EngineInterface, isStill = false) {
       if (read.effort !== settings.effort) effortInUse = undefined
       settings = read
     })
+    apart('session name', 5, async () => {
+      const session = await readSessionName()
+      names = { ...names, session }
+    })
+    if (names.computer === undefined)
+      apart('computer name', 5, async () => {
+        const computer = await readComputer($, platform)
+        names = { ...names, computer }
+      })
     if (shared) apart('usage', 10, () => shared.sync())
   }
 
@@ -168,6 +180,7 @@ export async function createReader($: EngineInterface, isStill = false) {
         ...session,
         ...settings,
         ...choices,
+        ...names,
         history: { ...history },
         effort: effortInUse ?? settings.effort,
         branch,

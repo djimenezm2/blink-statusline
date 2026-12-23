@@ -70,9 +70,8 @@ const hasGreeting = (frame: Frame, columns: number, maxRows: number) => frame !=
 
 /** Place the figures in the style of the person, or in the original one where the cards do not fit */
 function figuresIn(view: View, columns: number, maxRows: number): { rows: Part[][]; hasCompanion: boolean } {
-  const width = columns - 2 * MARGIN
-  const cards = view.style === 'cards' ? fitCards(view, width, maxRows) : undefined
-  return cards ?? { rows: layout(view, width, maxRows), hasCompanion: false }
+  const cards = view.style === 'cards' ? fitCards(view, columns, maxRows) : undefined
+  return cards ?? { rows: layout(view, columns - 2 * MARGIN, maxRows), hasCompanion: false }
 }
 
 /** Draw the parts of a row */
