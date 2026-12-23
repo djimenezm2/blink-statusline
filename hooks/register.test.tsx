@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import type { View } from '../types'
@@ -88,3 +88,33 @@ for (const style of ['cards', 'original'] as const)
     expect([place?.justifyContent, place?.width]).toEqual(['flex-end', BAND.bodyColumns])
     expect(await folderPlace({ hasSurvey: true })).toBe(undefined)
   })
+
+test('the companion wakes up while something is written, and sleeps again a minute after the last letter', async ($, on) => {
+  const clock = mock.clock(on)
+  const { draw } = await onScreen($, on, VIEW)
+  on('prompt.change', (_, e) => ({ text: e.text }))
+  let pose = 'rests'
+  on('state.set', (_, e, next) => {
+    if (e.key === 'companion') pose = (e.value as { pose: string }).pose
+    return next(e)
+  })
+  const write = async (text: string) => {
+    const { change } = $.prompt as unknown as { change: (box: object) => Promise<unknown> }
+    await change({ text, cursor: text.length, origin: { kind: 'engine' } })
+    // Lets what the event started end
+    await clock.advance(1)
+  }
+  await draw()
+  expect(pose).toBe('rests')
+  await write('h')
+  expect(pose).toBe('awake')
+  await clock.advance(50_000)
+  await write('he')
+  await clock.advance(50_000)
+  expect(pose).toBe('awake')
+  await clock.advance(10_001)
+  expect(pose).toBe('rests')
+  // An empty box, as after a message is sent, wakes nobody
+  await write('')
+  expect(pose).toBe('rests')
+})

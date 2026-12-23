@@ -107,7 +107,7 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The companion types on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
+The companion types on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. It opens its eyes while you write, and sleeps again a minute after your last letter. The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
 
 In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
 

@@ -21,19 +21,48 @@ const companionOnScreen = atom({ plugin: 'statusline', key: 'companion' } as con
 /** Columns of space on each side, as Claude Code leaves around the rest of the footer */
 const MARGIN = 2
 
-/** How long the companion calls the person after a turn ends, before it goes to sleep */
-const CALL_MS = 60_000
+/** How long the companion stays up after a turn ends or after the last letter is written, before it goes to sleep */
+const UP_MS = 60_000
 
 /** Play the greeting from its first frame */
 function greet($: EngineInterface, greeter: ReturnType<typeof createGreeter>) {
   greeter.play((ms, tick) => $.clock.every(ms, tick), frame => void update($, frameOnScreen, () => frame))
 }
 
-/** Move the companion to a pose, without a timer when the person asked for less motion, or stop it while it is not drawn */
-function move($: EngineInterface, mover: ReturnType<typeof createCompanion>, to: Pose, isDrawn: boolean, isStill: boolean) {
-  if (!isDrawn) return mover.stop()
+/** What the companion does and what decides it */
+type Life = {
+  pose: Pose
+  /** What the session does, where waiting is an answer that Claude needs in the middle of a turn */
+  status: 'busy' | 'waiting' | 'idle'
+  /** Whether it is on screen */
+  isDrawn: boolean
+  /** Whether the person asked for less motion */
+  isStill: boolean
+  sleepTimer?: { cancel: () => void }
+}
+
+/** Move the companion to its pose, without a timer when the person asked for less motion, or stop it while it is not drawn */
+function move($: EngineInterface, mover: ReturnType<typeof createCompanion>, life: Life) {
+  if (!life.isDrawn) return mover.stop()
   const every = (ms: number, tick: () => void) => $.clock.every(ms, tick)
-  mover.take(to, isStill ? undefined : every, next => void update($, companionOnScreen, () => next))
+  mover.take(life.pose, life.isStill ? undefined : every, next => void update($, companionOnScreen, () => next))
+}
+
+/** Send the companion to sleep in a minute, counted again from now */
+function sleepLater($: EngineInterface, mover: ReturnType<typeof createCompanion>, life: Life) {
+  life.sleepTimer?.cancel()
+  life.sleepTimer = $.clock.after(UP_MS, () => {
+    life.pose = 'rests'
+    move($, mover, life)
+  })
+}
+
+/** Keep the companion up while the person writes, unless Claude works or waits for an answer */
+function wake($: EngineInterface, mover: ReturnType<typeof createCompanion>, life: Life) {
+  if (life.status !== 'idle') return
+  if (life.pose === 'rests') life.pose = 'awake'
+  move($, mover, life)
+  sleepLater($, mover, life)
 }
 
 /** Tell whether the greeting is on screen, which needs more room than the figures */
@@ -58,14 +87,10 @@ export const register: Register = on => {
   const greeter = createGreeter(() => follower.refill())
   const follower = createFollower(greeter.isPlaying)
   const mover = createCompanion()
-  let isStill = false
-  let pose: Pose = 'rests'
-  let isBusy = false
-  let sleepTimer: { cancel: () => void } | undefined
+  const life: Life = { pose: 'rests', status: 'idle', isDrawn: false, isStill: false }
   let version = ''
   /** Whether Claude Code already draws the status line, which it does not in a very low window */
   let isDrawn = false
-  let isCompanionDrawn = false
   let reader: Awaited<ReturnType<typeof createReader>> | undefined
 
   on('session.start', async ($, e, next) => {
@@ -73,16 +98,16 @@ export const register: Register = on => {
 
     // The greeting starts first, before anything else is read
     const { prefersReducedMotion } = await $.settings.read()
-    isStill = prefersReducedMotion === true
-    if (isStill) await update($, frameOnScreen, () => null)
+    life.isStill = prefersReducedMotion === true
+    if (life.isStill) await update($, frameOnScreen, () => null)
     else greet($, greeter)
     version = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)).version
-    const { read: readFigures } = (reader ??= await createReader($, isStill))
+    const { read: readFigures } = (reader ??= await createReader($, life.isStill))
     follower.start((ms, tick) => $.clock.every(ms, tick), readFigures, view => {
       void update($, figures, () => view)
       // The choices and the settings may have changed since the last figures
-      isStill = view.isStill
-      move($, mover, pose, isCompanionDrawn, isStill)
+      life.isStill = view.isStill
+      move($, mover, life)
     })
     return next(e)
   })
@@ -91,19 +116,36 @@ export const register: Register = on => {
     // Only the steps of the session itself count, not the ones of its subagents
     if (e.agentId !== undefined) return yield* next(e)
     reader?.noteEffort(e.effort === undefined ? undefined : String(e.effort))
-    if (isBusy) move($, mover, (pose = 'thinks'), isCompanionDrawn, isStill)
+    if (life.status === 'busy') {
+      life.pose = 'thinks'
+      move($, mover, life)
+    }
     const result = yield* next(e)
     // After an answer the tools it asked for run, until the next step or the end of the turn
-    if (isBusy) move($, mover, (pose = 'works'), isCompanionDrawn, isStill)
+    if (life.status === 'busy') {
+      life.pose = 'works'
+      move($, mover, life)
+    }
     return result
   })
 
   on('session.state', async ($, e, next) => {
-    sleepTimer?.cancel()
-    isBusy = e.status === 'busy'
-    pose = isBusy ? 'thinks' : 'needsYou'
-    move($, mover, pose, isCompanionDrawn, isStill)
-    if (e.status === 'idle') sleepTimer = $.clock.after(CALL_MS, () => move($, mover, (pose = 'rests'), isCompanionDrawn, isStill))
+    life.sleepTimer?.cancel()
+    life.status = e.status
+    life.pose = e.status === 'busy' ? 'thinks' : 'needsYou'
+    move($, mover, life)
+    if (e.status === 'idle') sleepLater($, mover, life)
+    return next(e)
+  })
+
+  on('prompt.edit', ($, e, next) => {
+    wake($, mover, life)
+    return next(e)
+  })
+
+  // Dictation and a message brought back from the history also count as writing, and an empty box does not
+  on('prompt.change', ($, e, next) => {
+    if (e.text !== '') wake($, mover, life)
     return next(e)
   })
 
@@ -157,7 +199,7 @@ export const register: Register = on => {
     isDrawn = true
     // Nothing is drawn until the first figures are known
     const shown = view ? figuresIn(view, columns, maxRows) : { rows: [], hasCompanion: false }
-    isCompanionDrawn = shown.hasCompanion && !hasGreeting(frame, columns, maxRows)
+    life.isDrawn = shown.hasCompanion && !hasGreeting(frame, columns, maxRows)
 
     let rows: Part[][]
     if (frame !== null && hasGreeting(frame, columns, maxRows)) {
