@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { chart } from './bars'
 import { fitCards, withCompanion } from './cards'
-import { ARRIVALS, companion, COMPANION_WIDTH, DEPARTURES, POSES, STEP_MS } from './companion'
+import { ARRIVALS, companion, COMPANION_WIDTH, DEPARTURES, POSES, STEP_MS, TEXTS } from './companion'
 import type { Pose } from './companion'
 import { createCompanion } from './motion'
 import { widthOf } from './parts'
@@ -146,11 +146,40 @@ test('the companion wakes up opening one eye, then both, and then its hat goes a
   expect(text(last[0]!).trim()).toBe('')
 })
 
-test('the companion says hi for two seconds after it wakes up', async () => {
-  const saying = Array.from({ length: ARRIVALS.awake }, (_, step) => text(companion('awake', step, 'arrives')[1]!).slice(8).trim())
+test('every text of the companion fits in its bubble, and no two poses say the same', async () => {
+  const all = Object.values(TEXTS).flat()
+  expect(new Set(all).size).toBe(all.length)
+  for (const pose of Object.keys(POSES) as Pose[])
+    for (const said of TEXTS[pose]) {
+      const frames = Array.from({ length: POSES[pose].frames }, (_, frame) => companion(pose, frame, undefined, said))
+      const steps = Array.from({ length: ARRIVALS[pose] }, (_, step) => companion(pose, step, 'arrives', said))
+      expect([...frames, ...steps].every(rows => rows.every(row => widthOf(row) === COMPANION_WIDTH))).toBe(true)
+      if (said !== '···') expect([...frames, ...steps].some(rows => rows.some(row => text(row).slice(8).trim() === said))).toBe(true)
+    }
+})
+
+test('the companion says something for two seconds after it wakes up, and then keeps quiet', async () => {
+  const saying = Array.from({ length: ARRIVALS.awake }, (_, step) => text(companion('awake', step, 'arrives', 'yawn')[1]!).slice(8).trim())
   expect(saying.at(-1)).toBe('')
-  expect(saying.filter(word => word === 'hi!').length * STEP_MS >= 2000).toBe(true)
-  expect(text(companion('awake', 0)[1]!).slice(8).trim()).toBe('')
+  expect(saying.filter(word => word === 'yawn').length * STEP_MS >= 2000).toBe(true)
+  expect(text(companion('awake', 0, undefined, 'yawn')[1]!).slice(8).trim()).toBe('')
+})
+
+test('the companion changes its text each time it works, and keeps the one it calls with', async () => {
+  let tick = () => {}
+  const every = (_: number, next: () => void) => {
+    tick = next
+    return { cancel: () => {} }
+  }
+  const saidIn = (pose: Pose) => {
+    const said: (string | undefined)[] = []
+    // The same number every time would give the same text every time
+    createCompanion(() => 0).take(pose, every, one => void said.push(one.text))
+    for (let frame = 1; frame < POSES[pose].frames * 3; frame += 1) tick()
+    return said.filter((one, i) => one !== said[i - 1])
+  }
+  expect(saidIn('works').length).toBe(3)
+  expect(saidIn('needsYou').length).toBe(1)
 })
 
 test('the letters of its sleep are born beside it and climb one after another', async () => {

@@ -114,7 +114,9 @@ The companion shows what the session does, and moves from one thing to the next 
 | Claude uses tools | Puts on a helmet, with its light as the lamp, and types on its computer |
 | Claude thinks | Thinks with a graduation cap |
 | It is your turn | Waves and calls you for a minute, and then puts on its nightcap and sleeps |
-| You write | Wakes up, says hi, and sleeps again a minute after your last letter |
+| You write | Wakes up, says something, and sleeps again a minute after your last letter |
+
+What it says is a different short word each time, and only for company, so it does not tell what Claude is doing.
 
 When the session changes in the middle of a move, the companion goes back from where it is.
 The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.

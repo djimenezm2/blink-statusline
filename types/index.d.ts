@@ -15,6 +15,8 @@ export type Companion = {
   pose: 'works' | 'thinks' | 'needsYou' | 'awake' | 'rests'
   frame: number
   move?: 'arrives' | 'leaves'
+  /** What it says in its bubble */
+  text?: string
 }
 
 /** Everything the status line shows as a percentage, absent where there is no figure yet */

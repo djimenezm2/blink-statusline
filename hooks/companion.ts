@@ -15,6 +15,16 @@ export const POSES: Record<Pose, { frames: number; ms: number }> = {
   rests: { frames: 7, ms: 900 },
 }
 
+const DOTS = '···'
+/** What the companion can say in each pose, in four letters so the bubble leaves a space beside the body, or five without it */
+export const TEXTS: Record<Pose, string[]> = {
+  works: ['code', 'edit', 'make', 'type', 'hack', 'wire', 'tidy', 'mix'],
+  thinks: [DOTS, 'hmm', 'umm', 'how?', 'why?', 'idea', 'plan', 'so…'],
+  needsYou: ['hey!', 'psst', 'ready', 'look', 'ding', 'ahem', 'you!'],
+  awake: ['yawn', 'up!', 'yes?', 'huh?', 'oh!'],
+  rests: [],
+}
+
 const BODY_WIDTH = 8
 const SIGN_WIDTH = 5
 export const COMPANION_WIDTH = BODY_WIDTH + SIGN_WIDTH
@@ -68,19 +78,23 @@ type Look = {
   /** The columns of the computer already in and the pixels its screen is open */
   computer?: { columns: number; screen: number }
   hands?: string[]
+  /** The bubble beside it, empty and with the given width while it grows or shrinks */
+  bubble?: Bubble & { width?: number }
+  /** The letters it has beside while it sleeps */
   sign?: Sign
 }
 
-/** Write a word in a bubble that comes out of the body, or draw only its first dot when it has no width yet */
-function bubble({ row, color, backgroundColor, tail }: Bubble, word: string, width = BUBBLE_WIDTH): Sign {
+/** Draw a bubble that comes out of the body with a text in it, or only its first dot when it has no width yet */
+function drawBubble({ row, color, backgroundColor, tail, width }: NonNullable<Look['bubble']>, said: string): Sign {
   const sign: Sign = [[], [], [], []]
-  if (width > 0) sign[row] = [plain(' '), { text: word.slice(0, width).padEnd(width), color, backgroundColor, isBold: true }]
+  const columns = width ?? Math.max(BUBBLE_WIDTH, said.length)
+  const written = { text: (width === undefined ? said : '').padEnd(columns), color, backgroundColor, isBold: true }
+  if (columns > 0) sign[row] = columns < SIGN_WIDTH ? [plain(' '), written] : [written]
   sign[row + 1] = [{ text: '°', color: tail }]
   return sign
 }
 
 const OPEN = { columns: COMPUTER_WIDTH, screen: SCREEN_HEIGHT }
-const CODING = bubble(CODE, '', 1)
 const nightcap = (above: number) => ({ kind: 'nightcap', above }) as const
 const helmet = (above: number) => ({ kind: 'helmet', above }) as const
 const graduation = (above: number) => ({ kind: 'graduation', above }) as const
@@ -109,41 +123,41 @@ const MOVES: Record<NonNullable<Companion['move']>, Record<Pose, Look[]>> = {
       { eyes: 'right', computer: { ...OPEN, screen: 1 }, hat: helmet(0) },
       { eyes: 'right', computer: { ...OPEN, screen: 2 }, hat: helmet(0) },
       { eyes: 'right', computer: OPEN, hat: helmet(0) },
-      { eyes: 'right', computer: OPEN, hat: helmet(0), sign: CODING },
+      { eyes: 'right', computer: OPEN, hat: helmet(0), bubble: { ...CODE, width: 1 } },
     ],
     thinks: [
       { eyes: 'right', hat: graduation(2) },
-      { eyes: 'right', hat: graduation(1), sign: bubble(THOUGHT, '', 0) },
-      { eyes: 'right', hat: graduation(0), sign: bubble(THOUGHT, '', 1) },
-      { eyes: 'right', hat: graduation(0), sign: bubble(THOUGHT, '', 3) },
+      { eyes: 'right', hat: graduation(1), bubble: { ...THOUGHT, width: 0 } },
+      { eyes: 'right', hat: graduation(0), bubble: { ...THOUGHT, width: 1 } },
+      { eyes: 'right', hat: graduation(0), bubble: { ...THOUGHT, width: 3 } },
     ],
     needsYou: [
       { eyes: 'shut' },
-      { eyes: 'shut', sign: bubble(CALL, '', 0) },
-      { isInTheAir: true, hands: WAVING[0], sign: bubble(CALL, '', 2) },
-      { isInTheAir: true, hands: WAVING[1], sign: bubble(CALL, 'hey!') },
+      { eyes: 'shut', bubble: { ...CALL, width: 0 } },
+      { isInTheAir: true, hands: WAVING[0], bubble: { ...CALL, width: 2 } },
+      { isInTheAir: true, hands: WAVING[1], bubble: CALL },
     ],
     awake: [
-      ...[0, 1].map((width): Look => ({ sign: bubble(GREETING, '', width) })),
-      ...Array<Look>(GREETING_STEPS).fill({ sign: bubble(GREETING, 'hi!', 3) }),
-      ...[1, 0].map((width): Look => ({ sign: bubble(GREETING, '', width) })),
+      ...[0, 1].map((width): Look => ({ bubble: { ...GREETING, width } })),
+      ...Array<Look>(GREETING_STEPS).fill({ bubble: GREETING }),
+      ...[1, 0].map((width): Look => ({ bubble: { ...GREETING, width } })),
     ],
     rests: slowly(FALLING_ASLEEP),
   },
   leaves: {
     works: [
-      { eyes: 'right', computer: OPEN, hat: helmet(0), sign: CODING },
+      { eyes: 'right', computer: OPEN, hat: helmet(0), bubble: { ...CODE, width: 1 } },
       { eyes: 'right', computer: { ...OPEN, screen: 2 }, hat: helmet(0) },
       { computer: { ...OPEN, screen: 1 }, hat: helmet(1) },
       { computer: { columns: 4, screen: 0 }, hat: helmet(2) },
       { computer: { columns: 2, screen: 0 } },
     ],
     thinks: [
-      { eyes: 'right', hat: graduation(0), sign: bubble(THOUGHT, '', 3) },
-      { eyes: 'right', hat: graduation(1), sign: bubble(THOUGHT, '', 1) },
-      { eyes: 'right', hat: graduation(2), sign: bubble(THOUGHT, '', 0) },
+      { eyes: 'right', hat: graduation(0), bubble: { ...THOUGHT, width: 3 } },
+      { eyes: 'right', hat: graduation(1), bubble: { ...THOUGHT, width: 1 } },
+      { eyes: 'right', hat: graduation(2), bubble: { ...THOUGHT, width: 0 } },
     ],
-    needsYou: [3, 1, 0].map((width): Look => ({ sign: bubble(CALL, '', width) })),
+    needsYou: [3, 1, 0].map((width): Look => ({ bubble: { ...CALL, width } })),
     awake: [],
     rests: slowly(WAKING_UP),
   },
@@ -157,21 +171,25 @@ const stepsOf = (looks: Record<Pose, Look[]>) =>
 export const ARRIVALS = stepsOf(MOVES.arrives)
 export const DEPARTURES = stepsOf(MOVES.leaves)
 
-/** Give the look of a pose in one of the frames it repeats */
-function lookOf(pose: Pose, frame: number): Look {
+/** Give the part of a text that is already said in one of the frames of a pose */
+function saidIn(pose: Pose, frame: number, said: string): string {
   if (pose === 'works') {
     // Each letter takes one press of each hand
     const letters = Math.floor(frame / 2) + 1
-    const word = `${'code'.slice(0, letters)}${letters < 4 ? '▌' : ''}`
-    return { eyes: 'right', computer: OPEN, hat: helmet(0), hands: TYPING[frame % 2], sign: bubble(CODE, word) }
+    return `${said.slice(0, letters)}${letters < BUBBLE_WIDTH ? '▌' : ''}`
   }
-  if (pose === 'thinks') {
-    return { eyes: frame < 4 ? 'right' : 'left', hat: graduation(0), sign: bubble(THOUGHT, '·'.repeat((frame + 1) % 4)) }
-  }
+  if (pose === 'thinks') return said === DOTS ? '·'.repeat((frame + 1) % 4) : said.slice(0, frame + 1)
+  return said
+}
+
+/** Give the look of a pose in one of the frames it repeats */
+function lookOf(pose: Pose, frame: number): Look {
+  if (pose === 'works') return { eyes: 'right', computer: OPEN, hat: helmet(0), hands: TYPING[frame % 2], bubble: CODE }
+  if (pose === 'thinks') return { eyes: frame < 4 ? 'right' : 'left', hat: graduation(0), bubble: THOUGHT }
   if (pose === 'needsYou') {
     // The hand moves in every frame, and the jump and the light last two of them
     const beat = Math.floor(frame / 2)
-    return { isLit: beat !== 2, isInTheAir: beat === 1, hands: WAVING[frame % 2], sign: bubble(CALL, 'hey!') }
+    return { isLit: beat !== 2, isInTheAir: beat === 1, hands: WAVING[frame % 2], bubble: CALL }
   }
   if (pose === 'awake') return {}
   // Each letter is born beside the head and climbs away, one after another
@@ -238,10 +256,12 @@ export function pixels(rows: string[], colors: Record<string, string>): Part[][]
 }
 
 /** Draw the companion in a frame of a pose, or in a step of its arrival or its departure, in four rows of text */
-export function companion(pose: Pose, frame: number, move?: Companion['move']): Part[][] {
-  const look = (move && MOVES[move][pose][frame]) ?? lookOf(pose, frame)
+export function companion(pose: Pose, frame: number, move?: Companion['move'], said = TEXTS[pose][0] ?? ''): Part[][] {
+  const step = move && MOVES[move][pose][frame]
+  const look = step ?? lookOf(pose, frame)
+  const sign = look.bubble ? drawBubble(look.bubble, step ? said : saidIn(pose, frame, said)) : look.sign
   return pixels(rowsOf(look), colorsOf(look)).map((row, i) => {
-    const beside = look.sign?.[i] ?? []
+    const beside = sign?.[i] ?? []
     const width = beside.reduce((columns, part) => columns + part.text.length, 0)
     return [...row.slice(0, BODY_WIDTH), ...beside, ...row.slice(BODY_WIDTH + width)]
   })

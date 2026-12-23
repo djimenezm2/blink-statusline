@@ -1,4 +1,4 @@
-import { ARRIVALS, DEPARTURES, POSES, STEP_MS } from './companion'
+import { ARRIVALS, DEPARTURES, POSES, STEP_MS, TEXTS } from './companion'
 import type { Pose } from './companion'
 import { FRAMES, FRAME_MS } from './greeting'
 import type { Companion, Frame, Percents, View } from '../types'
@@ -66,12 +66,22 @@ function wayTo(pose: Pose, { pose: shown, frame, move }: Companion): Companion[]
   return [...steps('leaves', shown, gone), ...steps('arrives', pose, 0)]
 }
 
-/** Make the mover of the companion, which runs a timer only while it can move and has something to move */
-export function createCompanion() {
+/**
+ * Make the mover of the companion, which runs a timer only while it can move and has something to move
+ *
+ * The given function returns a number from 0 to less than 1 to choose what the companion says
+ */
+export function createCompanion(random: () => number = Math.random) {
   let timer: { cancel: () => void } | undefined
   let current: Pose | undefined
   let shown: Companion | undefined
   let couldMove = false
+  let said: string | undefined
+  /** Choose a text of a pose, never the same one twice in a row */
+  const choose = (pose: Pose) => {
+    const others = TEXTS[pose].filter(one => one !== said)
+    said = others[Math.floor(random() * others.length)]
+  }
   return {
     /** Go to a pose step by step with the given clock, or draw its first frame at once without one */
     take(pose: Pose, every: Every | undefined, show: (companion: Companion) => void) {
@@ -80,14 +90,22 @@ export function createCompanion() {
       const way = every && shown && pose !== current ? wayTo(pose, shown) : []
       current = pose
       couldMove = canMove
-      const draw = (next: Companion) => show((shown = next))
+      choose(pose)
+      const draw = (next: Companion) => show((shown = { ...next, text: said }))
       const repeat = () => {
         timer?.cancel()
         timer = undefined
         let frame = 0
         draw({ pose, frame })
         const { frames, ms } = POSES[pose]
-        if (every && frames > 1) timer = every(ms, () => draw({ pose, frame: (frame = (frame + 1) % frames) }))
+        if (every && frames > 1) {
+          timer = every(ms, () => {
+            frame = (frame + 1) % frames
+            // What it types or thinks changes each time, and what it calls with stays
+            if (frame === 0 && (pose === 'works' || pose === 'thinks')) choose(pose)
+            draw({ pose, frame })
+          })
+        }
       }
       const [first, ...rest] = way
       if (!every || !first) return repeat()
