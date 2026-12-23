@@ -1,3 +1,5 @@
+import { ACTS } from './acts'
+import type { Act } from './acts'
 import { COLORS } from './mascot'
 import { plain } from './parts'
 import type { Part } from './parts'
@@ -6,13 +8,17 @@ import type { Companion } from '../types'
 /** What the companion does, which follows what the session does */
 export type Pose = Companion['pose']
 
+/** How much each letter of its sleep shines in each frame, where the next one lights up while the one before goes out */
+const SNORES = [[1, 0, 0], [3, 0, 0], [2, 2, 0], [1, 3, 1], [0, 2, 2], [0, 1, 3], [0, 0, 2], [0, 0, 1], [0, 0, 0]] as const
+const SHINE = [undefined, '#4e4e4e', '#8a8a8a', '#d0d0d0']
+
 /** The frames each pose repeats, the milliseconds each one lasts and the frame drawn when it cannot move, with its whole text */
 export const POSES: Record<Pose, { frames: number; ms: number; still: number }> = {
   works: { frames: 8, ms: 300, still: 6 },
   thinks: { frames: 8, ms: 450, still: 6 },
   needsYou: { frames: 8, ms: 225, still: 0 },
   awake: { frames: 1, ms: 900, still: 0 },
-  rests: { frames: 7, ms: 900, still: 0 },
+  rests: { frames: SNORES.length, ms: 390, still: 3 },
 }
 
 const DOTS = '···'
@@ -79,7 +85,7 @@ const BUBBLE_WIDTH = 4
 type Sign = Part[][]
 
 /** One drawing of the companion, where everything left out is as when it is awake and still */
-type Look = {
+export type Look = {
   eyes?: keyof typeof EYES
   /** How much of its color it has, from 0 while it sleeps to 1 */
   color?: number
@@ -91,9 +97,13 @@ type Look = {
   /** The columns of the computer already in and the pixels its screen is open */
   computer?: { columns: number; screen: number }
   hands?: string[]
+  /** The columns it is to the right of its place */
+  shift?: number
+  /** Loose pixels around it, each with its column, its row and its color */
+  things?: [number, number, string][]
   /** The bubble beside it, empty and with the given width while it grows or shrinks */
   bubble?: Bubble & { width?: number }
-  /** The letters it has beside while it sleeps */
+  /** The letters it has beside */
   sign?: Sign
 }
 
@@ -105,6 +115,13 @@ function drawBubble({ row, color, backgroundColor, tail, width }: NonNullable<Lo
   if (columns > 0) sign[row] = columns < SIGN_WIDTH ? [plain(' '), written] : [written]
   sign[row + 1] = [{ text: '°', color: tail }]
   return sign
+}
+
+/** Give the letters of its sleep in a frame */
+const snoreIn = (frame: number): Sign => {
+  const [first, second, third] = SNORES[frame]!.map((level, i): Part =>
+    level === 0 ? plain(' ') : { text: 'zzZ'[i]!, color: SHINE[level], isBold: true })
+  return [[plain(' '), second!, plain(' '), third!], [first!]]
 }
 
 const OPEN = { columns: COMPUTER_WIDTH, screen: SCREEN_HEIGHT }
@@ -205,11 +222,7 @@ function lookOf(pose: Pose, frame: number): Look {
     return { isLit: beat !== 2, isInTheAir: beat === 1, hands: WAVING[frame % 2], bubble: CALL }
   }
   if (pose === 'awake') return {}
-  // Each letter is born beside the head and climbs away, one after another
-  const letter = (text: string, from: number, color: string): Part[] =>
-    frame < from || frame >= from + 3 ? [] : [{ text, color, isBold: true }]
-  const sign = [letter('  Z', 2, '#8a8a8a'), letter(' z', 1, '#a8a8a8'), letter('z', 0, '#d0d0d0')]
-  return { eyes: 'shut', color: 0, isLit: false, hat: nightcap(0), sign }
+  return { eyes: 'shut', color: 0, isLit: false, hat: nightcap(0), sign: snoreIn(frame) }
 }
 
 /** Mix two colors, from the first one at 0 to the second one at 1 */
@@ -232,28 +245,30 @@ function computerRow(y: number, { columns, screen }: NonNullable<Look['computer'
 }
 
 /** Give the eight rows of pixels of a look, centered in the height of the cards */
-function rowsOf({ eyes = 'front', isLit = true, isInTheAir = false, hat, computer, hands }: Look): string[] {
+function rowsOf({ eyes = 'front', isLit = true, isInTheAir = false, hat, computer, hands, shift = 0, things = [] }: Look): string[] {
   const light = isLit ? LIGHT_ON : LIGHT_OFF
   const body = [NOTHING, NOTHING, light, HEAD, EYES[eyes], BASE, NOTHING, NOTHING].map((row, y) => {
     const dressed = hat ? over(HATS[hat.kind][y + hat.above] ?? '', row) : row
-    const wide = dressed.padEnd(COMPANION_WIDTH, '.')
+    const wide = `${'.'.repeat(shift)}${dressed}`.padEnd(COMPANION_WIDTH, '.').slice(0, COMPANION_WIDTH)
     return over(hands?.[y] ?? '', computer ? over(computerRow(y, computer), wide) : wide)
   })
-  return isInTheAir ? [...body.slice(1), NOTHING.padEnd(COMPANION_WIDTH, '.')] : body
+  const placed = isInTheAir ? [...body.slice(1), NOTHING.padEnd(COMPANION_WIDTH, '.')] : body
+  return placed.map((row, y) => things.filter(thing => thing[1] === y).reduce((all, [x, , pixel]) => over('.'.repeat(x) + pixel, all), row))
 }
 
-/** Give the colors of a look, where the eyes that are shut are lines a little lighter than a body without its color */
+/** Give the colors of a look, where the eyes that are shut are lines that stand out from the body */
 function colorsOf({ color = 1, hat }: Look): Record<string, string> {
   return {
     ...COLORS,
     L: mix(COLORS.D!, COLORS.L!, color),
     M: mix(COLORS.D!, COLORS.M!, color),
-    S: COLORS.M!,
+    S: color === 1 ? COLORS.D! : COLORS.M!,
     H: '#8478b8', W: '#d8d4e8', P: '#f0ecff',
     // The lamp of the helmet turns on when it is in its place
     O: '#f08c1e', l: hat?.above === 0 ? COLORS.Y! : COLORS.y!,
     Q: '#3c4470', q: '#5a66a0', T: '#ffd74c',
     K: '#8a8a8a', o: '#d0d0d0',
+    C: '#e4e4e4', c: '#a8a8a8', v: '#767676',
   }
 }
 
@@ -268,10 +283,10 @@ export function pixels(rows: string[], colors: Record<string, string>): Part[][]
   )
 }
 
-/** Draw the companion in a frame of a pose, or in a step of its arrival or its departure, in four rows of text */
-export function companion(pose: Pose, frame: number, move?: Companion['move'], said = TEXTS[pose][0] ?? ''): Part[][] {
+/** Draw the companion in a frame of a pose or of an act, or in a step of its arrival or its departure, in four rows of text */
+export function companion(pose: Pose, frame: number, move?: Companion['move'], said = TEXTS[pose][0] ?? '', act?: Act): Part[][] {
   const step = move && MOVES[move][pose][frame]
-  const look = step ?? lookOf(pose, frame)
+  const look = step ?? (act && ACTS[act][frame]) ?? lookOf(pose, frame)
   const sign = look.bubble ? drawBubble(look.bubble, step ? said : saidIn(pose, frame, said)) : look.sign
   return pixels(rowsOf(look), colorsOf(look)).map((row, i) => {
     const beside = sign?.[i] ?? []

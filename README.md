@@ -119,8 +119,11 @@ Blink keeps you company in the style `cards`. It shows what the session does, an
 | --- | --- |
 | Claude uses tools | Puts on a helmet, with its light as the lamp, and types on its computer |
 | Claude thinks | Thinks with a graduation cap |
-| It is your turn | Waves and calls you for a minute, and then puts on its nightcap and sleeps |
-| You write | Wakes up, says something, and sleeps again a minute after your last letter |
+| Claude ends | Waves and calls you for five seconds, and then stays up for a minute |
+| Claude waits for your answer in the middle of its work | Keeps calling you until you answer |
+| It is quiet | Looks around, and now and then walks, plays with a ball, follows a firefly, hums or drinks coffee |
+| You write | Wakes up, says something, and stays up until a minute after your last letter |
+| A minute passes with nothing to do | Puts on its nightcap and sleeps |
 
 Blink says a different short word each time. The words are only for company and do not tell what Claude is doing.
 

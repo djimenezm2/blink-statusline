@@ -15,6 +15,8 @@ export type Companion = {
   pose: 'works' | 'thinks' | 'needsYou' | 'awake' | 'rests'
   frame: number
   move?: 'arrives' | 'leaves'
+  /** What it does on its own while it is awake, whose frame is then the one on screen */
+  act?: 'looks' | 'walks' | 'plays' | 'follows' | 'hums' | 'drinks'
   /** What it says in its bubble */
   text?: string
 }

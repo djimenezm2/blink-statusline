@@ -124,9 +124,46 @@ test('the companion wakes up while something is written, and sleeps again a minu
   await write('he')
   await clock.advance(50_000)
   expect(pose).toBe('awake')
-  await clock.advance(10_001)
+  // It may have to walk back to its place first
+  await clock.advance(10_500)
   expect(pose).toBe('rests')
   // An empty box, as after a message is sent, wakes nobody
   await write('')
+  expect(pose).toBe('rests')
+})
+
+test('the companion calls for five seconds when a turn ends, stays up for a minute and sleeps, and keeps calling while Claude waits', async ($, on) => {
+  const clock = mock.clock(on)
+  const { draw } = await onScreen($, on, VIEW)
+  on('prompt.change', (_, e) => ({ text: e.text }))
+  on('session.state', (_, e) => ({ status: e.status }) as never)
+  let pose = 'rests'
+  on('state.set', (_, e, next) => {
+    if (e.key === 'companion') pose = (e.value as { pose: string }).pose
+    return next(e)
+  })
+  const { state } = $.session as unknown as { state: (args: object) => Promise<unknown> }
+  const become = async (status: string) => {
+    await state({ status })
+    await clock.advance(1)
+  }
+  await draw()
+  await become('waiting')
+  await clock.advance(62_000)
+  expect(pose).toBe('needsYou')
+  await become('busy')
+  await clock.advance(1000)
+  await become('idle')
+  await clock.advance(2000)
+  // Writing does not end its call before time
+  const { change } = $.prompt as unknown as { change: (box: object) => Promise<unknown> }
+  await change({ text: 'h', cursor: 1, origin: { kind: 'engine' } })
+  await clock.advance(2500)
+  expect(pose).toBe('needsYou')
+  await clock.advance(1500)
+  expect(pose).toBe('awake')
+  await clock.advance(55_000)
+  expect(pose).toBe('awake')
+  await clock.advance(6000)
   expect(pose).toBe('rests')
 })
