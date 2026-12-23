@@ -1,9 +1,9 @@
 import { cardBar, CHART_LENGTH, chart, lowBar, percentText } from './bars'
 import { COMPANION_WIDTH } from './companion'
 import { limitTextWidth, shortTime } from './layout'
-import { ACCENT, CARD, cutEnd, label, onCard, plain, widthOf } from './parts'
+import { ACCENT, CARD, cutEnd, label, onCard, plain, strong, widthOf } from './parts'
 import type { Part } from './parts'
-import type { View } from '../types'
+import type { Sky, View } from '../types'
 
 /** A block of color with two rows of figures */
 type Card = [Part[], Part[]]
@@ -90,29 +90,37 @@ function namesRow({ session, computer }: View, width: number): Part[] | undefine
   ]
 }
 
-/** The color of the sessions that wait for the person */
-const CALL = '#ffd74c'
+/** The icon of each sky from the Nerd Fonts, the one any font has, and its color */
+const SKIES: Record<Sky, [string, string, string]> = {
+  sun: ['\u{f0599}', '☀', '#ffd74c'],
+  moon: ['\u{f0594}', '☾', '#e8e2c4'],
+  sunAndClouds: ['\u{f0595}', '☁', '#ffd74c'],
+  moonAndClouds: ['\u{f0f31}', '☁', '#e8e2c4'],
+  clouds: ['\u{f0590}', '☁', '#b8c0c8'],
+  fog: ['\u{f0591}', '≡', '#b8c0c8'],
+  rain: ['\u{f0597}', '☂', '#7fb8dd'],
+  storm: ['\u{f0593}', 'ϟ', '#ffd74c'],
+  snow: ['\u{f0598}', '❄', '#d8eef8'],
+}
+const CLOCK = '\u{f0150}'
 
-/** Say which sessions wait for the person in the longest way that fits, or undefined where none does */
-function waitingRow({ waiting }: View, width: number): Part[] | undefined {
-  if (!waiting) return undefined
-  const { names, seconds } = waiting
-  const called = (text: string): Part => ({ text, color: CALL, isBold: true })
-  const list = (count: number): Part[] => {
-    const [first, second] = names
-    if (names.length === 1) return [called(first!), label(' needs you')]
-    if (count === 1) return [called(first!), label(` and ${names.length - 1} more need you`)]
-    const others = names.length - 2
-    return [called(first!), label(others ? ', ' : ' and '), called(second!), label(`${others ? ` and ${others} more` : ''} need you`)]
-  }
-  const time = label(`, waiting ${shortTime(seconds)}`)
-  const whole = [[...list(2), time], [...list(1), time], list(1)].find(way => widthOf(way) <= width)
-  if (whole) return whole
-  const [first, words] = list(1) as [Part, Part]
-  const room = width - widthOf([words])
-  if (room >= SHORTEST_SESSION) return [{ ...first, text: cutEnd(first.text, room) }, words]
-  const count = [called(`${names.length} sessions`), label(' need you')]
-  return names.length > 1 && widthOf(count) <= width ? count : undefined
+/** Give the first way to write something that fits, or nothing */
+const fitting = (ways: Part[][], width: number): Part[] => ways.find(way => widthOf(way) <= width) ?? []
+
+/** Write the time with the weather at its right, or alone where both do not fit */
+function clockRow({ time, weather, hasFontIcons }: View, width: number): Part[] {
+  if (time === undefined) return []
+  const clock = [...(hasFontIcons ? [label(`${CLOCK} `)] : []), strong(time)]
+  if (!weather) return fitting([clock], width)
+  const [icon, symbol, color] = SKIES[weather.sky]
+  return fitting([[...clock, label(' · '), { text: hasFontIcons ? icon : symbol, color }, strong(` ${weather.degrees}°`)], clock], width)
+}
+
+/** Write the city with its country, or how to choose one until the person does */
+function placeRow({ time, place }: View, width: number): Part[] {
+  if (time === undefined || place === 'off') return []
+  if (!place) return fitting([[label('Set your city with /statusline weather <city>')], [label('/statusline weather <city>')]], width)
+  return fitting([[label([place.city, place.country].filter(part => part).join(', '))], [label(place.city)]], width)
 }
 
 /** Place blocks with the same number of rows side by side */
@@ -123,9 +131,9 @@ const beside = (blocks: Part[][][]): Part[][] =>
  * Place every card side by side and tell whether the companion fits beside them, or give undefined when the cards do
  * not fit in the given columns and rows
  *
- * The names of the session and the computer go over them at the right edge, and the sessions that wait go below the
- * names. In a narrower terminal the names are cut first, then the charts get shorter, then the companion leaves and at
- * last the names
+ * The names of the session and the computer go over them at the right edge, with the time, the weather and the city
+ * below, which say less where they do not fit. In a narrower terminal the names are cut first, then the charts get
+ * shorter, then the companion leaves and at last the names
  */
 export function fitCards(view: View, width: number, maxRows: number): { rows: Part[][]; hasCompanion: boolean } | undefined {
   if (maxRows < CARD_ROWS) return undefined
@@ -142,7 +150,7 @@ export function fitCards(view: View, width: number, maxRows: number): { rows: Pa
     if (free < 0) return undefined
     const names = isNamed ? namesRow(view, free - NAMES_GAP) : []
     if (!names) return undefined
-    const beyond = [names, waitingRow(view, free - NAMES_GAP) ?? []]
+    const beyond = [names, clockRow(view, free - NAMES_GAP), placeRow(view, free - NAMES_GAP)]
     if (beyond.every(row => row.length === 0)) return { rows, hasCompanion }
     return { rows: rows.map((row, i) => [...row, space(free - widthOf(beyond[i] ?? [])), ...(beyond[i] ?? [])]), hasCompanion }
   }

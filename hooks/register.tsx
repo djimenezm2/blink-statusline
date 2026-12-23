@@ -12,7 +12,8 @@ import { dim, joined, plain } from './parts'
 import type { Part } from './parts'
 import { createReader, readChoices } from './sources'
 import { askedOf, DEFAULTS, styleList } from './styles'
-import type { Choices, Frame, View } from '../types'
+import { CREDIT, findCity, wholeName } from './weather'
+import type { Choices, Frame, Place, View } from '../types'
 
 const frameOnScreen = atom({ plugin: 'statusline', key: 'frame' } as const, null)
 const figures = atom({ plugin: 'statusline', key: 'figures' } as const, null)
@@ -170,7 +171,7 @@ export const register: Register = on => {
   })
 
   on('command.describe', { command: 'statusline' }, async ($, e, next) =>
-    next({ ...e, description: 'Set up the status line, change its style and companion, or play its greeting', argumentHint: '[hello | style <name> | companion on|off]' }),
+    next({ ...e, description: 'Set up the status line, change its style, companion, city and icons, or play its greeting', argumentHint: '[hello | style <name> | companion on|off | weather <city>|off | icons nerd|simple]' }),
   )
 
   on('command.run', { command: 'statusline' }, async ($, e, next) => {
@@ -181,11 +182,28 @@ export const register: Register = on => {
       const list = styleList(saved.style)
       return { text: asked.unknown === undefined ? list : `There is no style called ${asked.unknown}\n\n${list}` }
     }
+    if (asked.kind === 'weather' && asked.city === undefined) {
+      const { place } = await readChoices($).catch(() => DEFAULTS)
+      const now = place === 'off' ? 'The weather is off' : place ? `Weather for ${wholeName(place)}` : 'No city is chosen yet'
+      return { text: `${now}\n\nChange it with /statusline weather <city>, or turn it off with /statusline weather off\n${CREDIT}` }
+    }
+    let place: Place | 'off' | undefined
+    if (asked.kind === 'weather') {
+      try {
+        const found = asked.city === 'off' ? undefined : await findCity($, asked.city!)
+        if (found && !found.place) return { text: `No city is called ${asked.city}${found.similar ? `. Did you mean ${wholeName(found.similar)}?` : ', so nothing changed'}` }
+        place = found?.place ?? 'off'
+      } catch {
+        return { text: 'The weather service did not answer, so nothing changed' }
+      }
+    }
     if (asked.kind !== 'hello') {
       let chosen: Choices
       try {
         chosen = await readChoices($)
         if (asked.kind === 'style') chosen = { ...chosen, style: asked.style }
+        else if (asked.kind === 'weather') chosen = { ...chosen, place }
+        else if (asked.kind === 'icons') chosen = { ...chosen, hasFontIcons: asked.hasFontIcons }
         else chosen = { ...chosen, hasCompanion: asked.isOn ?? !chosen.hasCompanion }
         await $.store.set('choices', chosen)
       } catch {
@@ -194,6 +212,8 @@ export const register: Register = on => {
       reader?.noteChoices(chosen)
       if (asked.kind === 'style') return { text: `The status line now has the style ${asked.style} in every session of this computer` }
       const note = chosen.style === 'cards' ? '' : ', and it is drawn with /statusline style cards'
+      if (asked.kind === 'weather') return { text: place && place !== 'off' ? `Weather for ${wholeName(place)} in every session of this computer${note}\n\n${CREDIT}` : 'The weather is off in every session of this computer' }
+      if (asked.kind === 'icons') return { text: chosen.hasFontIcons ? 'The icons now come from the Nerd Fonts. If they look like empty boxes, go back with /statusline icons simple' : 'The icons are now simple symbols' }
       return { text: `The companion is ${chosen.hasCompanion ? 'on' : 'off'} in every session of this computer${note}` }
     }
     greet($, greeter)
