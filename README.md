@@ -151,9 +151,9 @@ Rules to save:
 
 ## Privacy
 
-Everything is read on your computer and nothing is sent anywhere.
+The status line reads everything on your computer and sends nothing anywhere.
 
-The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` names an existing folder, as described above. Only then the email and the organization of your account are read from `.claude.json`, the file where Claude Code keeps your sign-in, and written in those files to tell your accounts apart. They are not shown and never leave your computer. The status line also checks whether `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_AUTH_TOKEN` is set, and does not keep or show its value.
+The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` is set, as described above. Only then the email and the organization of your account are read from `.claude.json`, the file where Claude Code keeps your sign-in, and written in those files to tell your accounts apart. The status line does not show them or send them anywhere, but what Claude reads from those files becomes part of its conversation. The status line also checks whether the variables that sign in with a token, a key or another provider are set, and does not keep or show their values.
 
 ## Uninstall
 

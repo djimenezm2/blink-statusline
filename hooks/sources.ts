@@ -21,10 +21,10 @@ const wholeMinutes = (seconds: number) => (seconds < 60 ? Math.floor(seconds) : 
 
 /** Read the figures Claude Code already has about the session */
 async function readSession($: EngineInterface, home: string | undefined, choose: (limits: Limits) => Limits) {
-  const [usage, id, cwd, now] = await Promise.all([
-    $.session.usage(), $.session.model(), $.session.cwd(), $.clock.now(),
+  // The limits are looked at as soon as they are read, before an answer can bring newer ones
+  const [{ usage, limits }, id, cwd, now] = await Promise.all([
+    $.session.usage().then(usage => ({ usage, limits: choose(limitsOf(usage)) })), $.session.model(), $.session.cwd(), $.clock.now(),
   ])
-  const limits = choose(limitsOf(usage))
   const left = (resetsAt: number | undefined) => (resetsAt === undefined ? undefined : wholeMinutes(resetsAt - now / 1000))
   return {
     model: modelName(id),

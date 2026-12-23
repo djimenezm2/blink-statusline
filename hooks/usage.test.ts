@@ -15,6 +15,7 @@ const ACCOUNTS = {
 function computer() {
   const files = new Map<string, { text: string; mtimeMs: number }>()
   const reads: string[] = []
+  const failing = new Set<string>()
   let now = Date.parse('2026-12-23T00:00:00Z')
 
   const put = (path: string, text: string, hoursAgo = 0) => void files.set(path, { text, mtimeMs: now - hoursAgo * 3_600_000 })
@@ -49,7 +50,11 @@ function computer() {
       store: { get: async () => undefined },
       process: { run: async () => ({ stdout: '', stderr: '' }) },
       fs: {
-        read: async (path: string) => (reads.push(path), file(path).text),
+        read: async (path: string) => {
+          reads.push(path)
+          if (failing.delete(path)) throw new Error('EBUSY')
+          return file(path).text
+        },
         stat: async (path: string) => ({ ...file(path), size: file(path).text.length }),
         list: async () => [...files].filter(([path]) => path.startsWith(`${FOLDER}/`))
           .map(([path, { text, mtimeMs }]) => ({ name: path.slice(FOLDER.length + 1), kind: 'file', size: text.length, mtimeMs, isLink: false })),
@@ -82,7 +87,7 @@ function computer() {
     const cancel = () => reader.startStep()(false)
     return { after, ask, cancel, receive: (value: number) => void (rateLimits = limitsAt(value)) }
   }
-  return { open, logIn, seed, saved, put, reads }
+  return { open, logIn, seed, saved, put, reads, failOnce: (path: string) => void failing.add(path) }
 }
 
 test('a session without new messages shows the figure another session of its account received', async () => {
@@ -192,6 +197,46 @@ test('the answer to a message sent before the account changed counts for neither
   })
   expect(await session.after(12)).toBe(undefined)
   expect(saved('one').account).toBe('')
+})
+
+test('an answer that arrives as the account changes is never saved as the one of the new account', async () => {
+  const { open, logIn, saved } = computer()
+  // The account changes while the answer comes, before the next reading
+  logIn(ACCOUNTS.home)
+  const during = await open('during')
+  await during.after(3)
+  await during.ask(66, async () => logIn(ACCOUNTS.work))
+  expect(await during.after(12)).toBe(undefined)
+  expect(saved('during').account).toBe('')
+  // The account changes once the answer came, also before the next reading
+  logIn(ACCOUNTS.home)
+  const after = await open('after')
+  await after.after(3)
+  await after.ask(67)
+  logIn(ACCOUNTS.work)
+  expect(await after.after(12)).toBe(undefined)
+  expect(saved('after').account).not.toBe('work@example.com')
+})
+
+test('a session with a key or another provider does not show the limits of the plan, not even before its first answer', async () => {
+  const { open, logIn, seed } = computer()
+  logIn(ACCOUNTS.work)
+  seed('plan', 42, ACCOUNTS.work, 5)
+  for (const name of ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX'])
+    expect(await (await open(name, undefined, { [name]: '1' })).after(12)).toBe(undefined)
+  // The key can be set and not used, which the first figure tells
+  const plan = await open('unused', undefined, { ANTHROPIC_API_KEY: 'invented' })
+  await plan.after(3)
+  await plan.ask(43)
+  expect(await plan.after(1)).toBe(43)
+})
+
+test('a file that could not be read is tried again', async () => {
+  const { open, logIn, seed, failOnce } = computer()
+  logIn(ACCOUNTS.work)
+  seed('closed', 8, ACCOUNTS.work, 60)
+  failOnce(`${FOLDER}/closed.json`)
+  expect(await (await open('idle')).after(24)).toBe(8)
 })
 
 test('a session signed in with a token, or whose answers bring no figure, shows only its own', async () => {

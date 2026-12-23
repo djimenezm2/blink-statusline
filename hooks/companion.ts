@@ -6,13 +6,13 @@ import type { Companion } from '../types'
 /** What the companion does, which follows what the session does */
 export type Pose = Companion['pose']
 
-/** The frames each pose repeats and the milliseconds each one lasts */
-export const POSES: Record<Pose, { frames: number; ms: number }> = {
-  works: { frames: 8, ms: 300 },
-  thinks: { frames: 8, ms: 450 },
-  needsYou: { frames: 8, ms: 225 },
-  awake: { frames: 1, ms: 900 },
-  rests: { frames: 7, ms: 900 },
+/** The frames each pose repeats, the milliseconds each one lasts and the frame drawn when it cannot move, with its whole text */
+export const POSES: Record<Pose, { frames: number; ms: number; still: number }> = {
+  works: { frames: 8, ms: 300, still: 6 },
+  thinks: { frames: 8, ms: 450, still: 6 },
+  needsYou: { frames: 8, ms: 225, still: 0 },
+  awake: { frames: 1, ms: 900, still: 0 },
+  rests: { frames: 7, ms: 900, still: 0 },
 }
 
 const DOTS = '···'

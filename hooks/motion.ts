@@ -77,10 +77,12 @@ export function createCompanion(random: () => number = Math.random) {
   let shown: Companion | undefined
   let couldMove = false
   let said: string | undefined
-  /** Choose a text of a pose, never the same one twice in a row */
+  const lastSaid = new Map<Pose, string | undefined>()
+  /** Choose a text of a pose, never the one it said the last time */
   const choose = (pose: Pose) => {
-    const others = TEXTS[pose].filter(one => one !== said)
+    const others = TEXTS[pose].filter(one => one !== lastSaid.get(pose))
     said = others[Math.floor(random() * others.length)]
+    lastSaid.set(pose, said)
   }
   return {
     /** Go to a pose step by step with the given clock, or draw its first frame at once without one */
@@ -95,9 +97,9 @@ export function createCompanion(random: () => number = Math.random) {
       const repeat = () => {
         timer?.cancel()
         timer = undefined
-        let frame = 0
+        const { frames, ms, still } = POSES[pose]
+        let frame = every ? 0 : still
         draw({ pose, frame })
-        const { frames, ms } = POSES[pose]
         if (every && frames > 1) {
           timer = every(ms, () => {
             frame = (frame + 1) % frames

@@ -165,6 +165,19 @@ test('the companion says something for two seconds after it wakes up, and then k
   expect(text(companion('awake', 0, undefined, 'yawn')[1]!).slice(8).trim()).toBe('')
 })
 
+test('the companion does not say the same twice in a row, also with other poses in between', async () => {
+  const said: Record<string, (string | undefined)[]> = { needsYou: [], awake: [] }
+  const mover = createCompanion(() => 0)
+  for (let i = 0; i < 4; i += 1)
+    for (const pose of ['thinks', 'needsYou', 'rests', 'awake'] as Pose[]) mover.take(pose, undefined, one => said[pose]?.push(one.text))
+  for (const texts of Object.values(said)) expect(texts.some((one, i) => i > 0 && one === texts[i - 1])).toBe(false)
+})
+
+test('the companion shows its whole text when it cannot move', async () => {
+  for (const pose of ['works', 'thinks'] as Pose[])
+    for (const said of TEXTS[pose]) expect(companion(pose, POSES[pose].still, undefined, said).some(row => text(row).slice(8).trim().startsWith(said))).toBe(true)
+})
+
 test('the companion changes its text each time it works, and keeps the one it calls with', async () => {
   let tick = () => {}
   const every = (_: number, next: () => void) => {
@@ -310,7 +323,7 @@ test('the companion stops or starts moving in the same pose when the person asks
   const shown: string[] = []
   const still = createCompanion()
   for (const pose of ['thinks', 'works'] as Pose[]) still.take(pose, undefined, one => void shown.push(`${one.pose} ${one.move} ${one.frame}`))
-  expect(shown).toEqual(['thinks undefined 0', 'works undefined 0'])
+  expect(shown).toEqual([`thinks undefined ${POSES.thinks.still}`, `works undefined ${POSES.works.still}`])
   expect([true, true, false, false, true].map(runningAfter)).toEqual([1, 1, 0, 0, 1])
 })
 

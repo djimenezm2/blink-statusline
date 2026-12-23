@@ -105,7 +105,9 @@ async function readReports($: EngineInterface, folder: string, known: Map<string
   for (const name of known.keys()) if (!files.some(file => file.name === name)) known.delete(name)
   await Promise.all(files.map(async ({ name, mtimeMs }) => {
     if (known.get(name)?.mtimeMs === mtimeMs) return
-    known.set(name, { mtimeMs, report: reportFrom(await $.fs.read(`${folder}/${name}`).catch(() => '')) })
+    const text = await $.fs.read(`${folder}/${name}`).catch(() => undefined)
+    // A file that could not be read is tried again the next time
+    if (text !== undefined) known.set(name, { mtimeMs, report: reportFrom(text) })
   }))
 }
 
@@ -126,7 +128,12 @@ async function save($: EngineInterface, folder: string, limits: Limits, report: 
  * The limits already known at the start are saved without an account, because they can be from another one
  */
 export async function createSharedLimits($: EngineInterface, folder: string, signInPath: string) {
-  const tokens = await Promise.all([$.env.get('CLAUDE_CODE_OAUTH_TOKEN'), $.env.get('ANTHROPIC_AUTH_TOKEN')])
+  const [tokens, otherWays] = await Promise.all([
+    Promise.all([$.env.get('CLAUDE_CODE_OAUTH_TOKEN'), $.env.get('ANTHROPIC_AUTH_TOKEN')]),
+    Promise.all([
+      $.env.get('ANTHROPIC_API_KEY'), $.env.get('CLAUDE_CODE_USE_BEDROCK'), $.env.get('CLAUDE_CODE_USE_VERTEX'), $.env.get('CLAUDE_CODE_USE_FOUNDRY'),
+    ]),
+  ])
   // With a token the session can be in another account than the one of the file
   const readAccount = tokens.some(Boolean) ? async () => undefined : createSignIn($, signInPath)
   const reports = new Map<string, { mtimeMs: number; report?: Report }>()
@@ -137,12 +144,15 @@ export async function createSharedLimits($: EngineInterface, folder: string, sig
   let latest = NO_LIMITS
   let lastSeen: string | undefined
   let isReady = false
-  let isOnPlan = true
+  /** Whether the session uses the plan, which a key or another provider leaves in doubt until the first limits arrive */
+  let isOnPlan = !otherWays.some(Boolean)
 
   /** Note some limits that just arrived, except while a message sent with another account is in progress */
   const receive = async (limits: Limits) => {
+    lastSeen = JSON.stringify(limits)
+    const messages = [...inProgress]
     account = await readAccount()
-    const senders = await Promise.all(inProgress)
+    const senders = await Promise.all(messages)
     if (!account || senders.some(sender => !isSame(sender, account))) return
     own = { limits, account, receivedAt: Math.floor((await $.clock.now()) / 1000) }
   }
@@ -168,9 +178,10 @@ export async function createSharedLimits($: EngineInterface, folder: string, sig
     /** Choose the limits to show, given the ones Claude Code has in this session */
     choose(limits: Limits): Limits {
       latest = limits
-      const seen = JSON.stringify(limits)
-      if (lastSeen !== undefined && seen !== lastSeen && !isEmpty(limits)) void receive(limits).catch(() => {})
-      lastSeen = seen
+      if (!isEmpty(limits)) isOnPlan = true
+      const isNew = lastSeen !== undefined && JSON.stringify(limits) !== lastSeen
+      if (isNew && !isEmpty(limits)) void receive(limits).catch(() => {})
+      else lastSeen = JSON.stringify(limits)
       if (!isReady) return NO_LIMITS
       if (!isShared()) return limits
       let newest: Report | undefined
