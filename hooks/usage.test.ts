@@ -85,7 +85,14 @@ function computer() {
     }
     /** Send a message that ends without an answer */
     const cancel = () => reader.startStep()(false)
-    return { after, ask, cancel, receive: (value: number) => void (rateLimits = limitsAt(value)) }
+    /** Send a message that fails and still brings a figure, and do something before it fails */
+    const fail = async (value: number, meanwhile = async () => {}) => {
+      const end = reader.startStep()
+      await meanwhile()
+      rateLimits = limitsAt(value)
+      await end(false)
+    }
+    return { after, ask, cancel, fail, receive: (value: number) => void (rateLimits = limitsAt(value)) }
   }
   return { open, logIn, seed, saved, put, reads, failOnce: (path: string) => void failing.add(path) }
 }
@@ -216,6 +223,19 @@ test('an answer that arrives as the account changes is never saved as the one of
   logIn(ACCOUNTS.work)
   expect(await after.after(12)).toBe(undefined)
   expect(saved('after').account).not.toBe('work@example.com')
+})
+
+test('a message that fails as the account changes does not give its figure to the new account', async () => {
+  const { open, logIn, saved } = computer()
+  logIn(ACCOUNTS.home)
+  const session = await open('one')
+  await session.after(3)
+  await session.fail(100, async () => logIn(ACCOUNTS.work))
+  expect(await session.after(12)).toBe(undefined)
+  expect(saved('one').account).toBe('')
+  // Without a change of account the figure of a message that failed counts
+  await session.fail(99)
+  expect(await session.after(1)).toBe(99)
 })
 
 test('a session with a key or another provider does not show the limits of the plan, not even before its first answer', async () => {

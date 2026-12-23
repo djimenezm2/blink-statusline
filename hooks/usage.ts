@@ -156,6 +156,8 @@ export async function createSharedLimits($: EngineInterface, folder: string, sig
     if (!account || senders.some(sender => !isSame(sender, account))) return
     own = { limits, account, receivedAt: Math.floor((await $.clock.now()) / 1000) }
   }
+  /** Tell whether some limits are not the last ones seen, which the ones known at the start never are */
+  const isNew = (limits: Limits) => lastSeen !== undefined && JSON.stringify(limits) !== lastSeen
   const isShared = () => account !== undefined && isOnPlan
 
   return {
@@ -165,11 +167,11 @@ export async function createSharedLimits($: EngineInterface, folder: string, sig
       inProgress.add(sender)
       return async (isAnswered: boolean) => {
         try {
-          if (!isAnswered) return
           const limits = limitsOf(await $.session.usage())
           // An answer without limits comes from a key or another provider
-          isOnPlan = !isEmpty(limits)
-          if (isOnPlan) await receive(limits)
+          if (isAnswered) isOnPlan = !isEmpty(limits)
+          // A message that failed can bring limits too, and the same ones as before are not new
+          if (!isEmpty(limits) && (isAnswered || isNew(limits))) await receive(limits)
         } finally {
           inProgress.delete(sender)
         }
@@ -179,8 +181,7 @@ export async function createSharedLimits($: EngineInterface, folder: string, sig
     choose(limits: Limits): Limits {
       latest = limits
       if (!isEmpty(limits)) isOnPlan = true
-      const isNew = lastSeen !== undefined && JSON.stringify(limits) !== lastSeen
-      if (isNew && !isEmpty(limits)) void receive(limits).catch(() => {})
+      if (isNew(limits) && !isEmpty(limits)) void receive(limits).catch(() => {})
       else lastSeen = JSON.stringify(limits)
       if (!isReady) return NO_LIMITS
       if (!isShared()) return limits
