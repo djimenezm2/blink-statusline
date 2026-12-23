@@ -1,5 +1,5 @@
 /** A piece of a row drawn in one style */
-export type Part = { text: string; color?: string; backgroundColor?: string; isBold?: boolean; isDim?: boolean; isInverse?: boolean }
+export type Part = { text: string; color?: string; backgroundColor?: string; isBold?: boolean; isDim?: boolean }
 
 const WIDE = /\p{Emoji_Presentation}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/u
 
@@ -9,15 +9,15 @@ export const dim = (text: string): Part => ({ text, isDim: true })
 /** The color of the model and of the branch */
 export const ACCENT = '#afafff'
 
-/** The color behind the folder and the first card */
-export const LIGHT_CARD = '#303030'
+/** The color behind the folder and the cards */
+export const CARD = '#303030'
 
 export const label = (text: string): Part => ({ text, color: '#8a8a8a' })
 export const strong = (text: string): Part => ({ text, color: '#e4e4e4', isBold: true })
 
-/** Paint some parts with the color of a card, except the ones that already have a color behind */
-export const onCard = (parts: Part[], color: string): Part[] =>
-  parts.map(part => ({ ...part, backgroundColor: part.backgroundColor ?? color }))
+/** Paint some parts with the color of the cards, except the ones that already have a color behind */
+export const onCard = (parts: Part[]): Part[] =>
+  parts.map(part => ({ ...part, backgroundColor: part.backgroundColor ?? CARD }))
 
 /** Count the terminal columns some parts take, two for each wide character */
 export function widthOf(parts: Part[]): number {
@@ -35,8 +35,7 @@ export function joined(row: Part[]): Part[] {
       last?.color === part.color &&
       last?.backgroundColor === part.backgroundColor &&
       last?.isBold === part.isBold &&
-      last?.isDim === part.isDim &&
-      last?.isInverse === part.isInverse
+      last?.isDim === part.isDim
     if (last && isSame) last.text += part.text
     else if (part.text !== '') parts.push({ ...part })
   }
