@@ -18,10 +18,23 @@ export const POSES: Record<Pose, { frames: number; ms: number }> = {
 const DOTS = '···'
 /** What the companion can say in each pose, in four letters so the bubble leaves a space beside the body, or five without it */
 export const TEXTS: Record<Pose, string[]> = {
-  works: ['code', 'edit', 'make', 'type', 'hack', 'wire', 'tidy', 'mix'],
-  thinks: [DOTS, 'hmm', 'umm', 'how?', 'why?', 'idea', 'plan', 'so…'],
-  needsYou: ['hey!', 'psst', 'ready', 'look', 'ding', 'ahem', 'you!'],
-  awake: ['yawn', 'up!', 'yes?', 'huh?', 'oh!'],
+  works: [
+    'code', 'edit', 'make', 'type', 'hack', 'wire', 'tidy', 'mix', 'weld', 'glue', 'bolt', 'saw', 'knit', 'sew',
+    'cook', 'bake', 'brew', 'stir', 'draw', 'plot', 'wrap', 'fold', 'snap', 'tune', 'spin', 'dig', 'lift', 'pack',
+    'sand', 'mold', 'tap', 'pour',
+  ],
+  thinks: [
+    DOTS, 'hmm', 'umm', 'how?', 'why?', 'idea', 'plan', 'so…', 'what', 'who?', 'when', 'if…', 'and…', 'but…', 'or…',
+    'wait', 'aha', 'ooh', 'eh…', 'hm?', 'well', 'then', 'also', 'once', 'mull', 'muse', '2+2', 'x=?', '?!', 'wow',
+  ],
+  needsYou: [
+    'hey!', 'psst', 'ready', 'look', 'ding', 'ahem', 'you!', 'hi!', 'yoo!', 'here', 'ping', 'tada', 'ring', 'oi!',
+    'back', 'turn', 'go?', 'next', 'so?', 'boop', 'beep', 'pst!', 'come', 'see!', 'toc!', 'dong',
+  ],
+  awake: [
+    'yawn', 'up!', 'yes?', 'huh?', 'oh!', 'mmm', 'wha?', 'uh?', 'eh?', 'sup?', 'oop!', 'me?', 'oh?', 'okay', 'sure',
+    'ah!', 'tea?', 'sun!', '5min', 'nap?',
+  ],
   rests: [],
 }
 
