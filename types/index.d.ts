@@ -11,7 +11,7 @@ export type StyleName = 'original' | 'cards'
 export type Choices = { style: StyleName; hasCompanion: boolean }
 
 /** What the companion does and the frame of it on screen */
-export type Companion = { pose: 'works' | 'thinks' | 'needsYou' | 'rests'; frame: number }
+export type Companion = { pose: 'works' | 'thinks' | 'needsYou' | 'awake' | 'rests'; frame: number }
 
 /** Everything the status line shows as a percentage, absent where there is no figure yet */
 export type Percents = Partial<Record<'context' | 'fiveHour' | 'sevenDay' | 'ram' | 'swap' | 'cpu' | 'disk', number>>

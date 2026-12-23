@@ -3,13 +3,14 @@ import { plain } from './parts'
 import type { Part } from './parts'
 
 /** What the companion does, which follows what the session does */
-export type Pose = 'works' | 'thinks' | 'needsYou' | 'rests'
+export type Pose = 'works' | 'thinks' | 'needsYou' | 'awake' | 'rests'
 
 /** The frames of each pose and the milliseconds each one lasts */
 export const POSES: Record<Pose, { frames: number; ms: number }> = {
   works: { frames: 8, ms: 300 },
   thinks: { frames: 8, ms: 450 },
   needsYou: { frames: 4, ms: 450 },
+  awake: { frames: 1, ms: 900 },
   rests: { frames: 7, ms: 900 },
 }
 
@@ -79,6 +80,7 @@ function scene(pose: Pose, frame: number): { body: string[]; colors: Record<stri
     const body = frame === 1 ? [...still.slice(1), NOTHING] : still
     return { body, colors: COLORS, sign: bubble('hey!', '#262626', '#ffd74c', '#ffd74c') }
   }
+  if (pose === 'awake') return { body: standing(LIGHT_ON, EYES), colors: COLORS, sign: [] }
   // Each letter is born beside the head and climbs away, one after another
   const letter = (text: string, from: number, color: string): Part[] =>
     frame < from || frame >= from + 3 ? [] : [{ text, color, isBold: true }]
