@@ -5,7 +5,7 @@ import {
   busyBetween, MACHINE_COMMANDS, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings,
 } from './machine'
 import type { Ticks } from './machine'
-import { createSessionName, readComputer } from './names'
+import { createSessions, readComputer } from './names'
 import { modelName, parseGit, savedEffort, shortPath } from './session'
 import { choicesFrom, DEFAULTS } from './styles'
 import { createSharedLimits, limitsOf } from './usage'
@@ -30,6 +30,7 @@ async function readSession($: EngineInterface, home: string | undefined, choose:
   return {
     model: modelName(id),
     path: shortPath(cwd, home),
+    now,
     seconds: wholeMinutes((now - usage.startedAt) / 1000),
     cost: usage.cost?.usd ?? 0,
     percents: { context: usage.context.percent, ...limits.percents },
@@ -110,7 +111,7 @@ export async function createReader($: EngineInterface, isStill = false) {
   ])
   const home = (platform === 'windows' ? windowsHome : unixHome) ?? unixHome
   const shared = usageFolder ? await createSharedLimits($, usageFolder, `${configFolder || home}/.claude.json`) : undefined
-  const readSessionName = createSessionName($, `${configFolder || `${home}/.claude`}/sessions`)
+  const readSessions = createSessions($, `${configFolder || `${home}/.claude`}/sessions`, platform)
   const history: NonNullable<View['history']> = { cpu: [], ram: [] }
   let choices = await readChoices($).catch(() => DEFAULTS)
   const running = new Set<string>()
@@ -121,7 +122,8 @@ export async function createReader($: EngineInterface, isStill = false) {
   let branch: View['branch']
   let machine: Machine = {}
   let disk: number | undefined
-  let names: Pick<View, 'session' | 'computer'> = {}
+  let computer: string | undefined
+  let sessions: Awaited<ReturnType<typeof readSessions>> = {}
 
   const apart = (name: string, everyCalls: number, start: () => Promise<unknown>) => {
     if (calls % everyCalls !== 0 || running.has(name)) return
@@ -145,15 +147,8 @@ export async function createReader($: EngineInterface, isStill = false) {
       if (read.effort !== settings.effort) effortInUse = undefined
       settings = read
     })
-    apart('session name', 5, async () => {
-      const session = await readSessionName()
-      names = { ...names, session }
-    })
-    if (names.computer === undefined)
-      apart('computer name', 5, async () => {
-        const computer = await readComputer($, platform)
-        names = { ...names, computer }
-      })
+    apart('sessions', 5, async () => (sessions = await readSessions()))
+    if (computer === undefined) apart('computer name', 5, async () => (computer = await readComputer($, platform)))
     if (shared) apart('usage', 10, () => shared.sync())
   }
 
@@ -167,7 +162,7 @@ export async function createReader($: EngineInterface, isStill = false) {
     async read(): Promise<View> {
       startSlowReadings()
       calls += 1
-      const session = await readSession($, home, limits => shared?.choose(limits) ?? limits)
+      const { now, ...session } = await readSession($, home, limits => shared?.choose(limits) ?? limits)
       if (last && session.model !== last.model) effortInUse = undefined
       if (last && session.path !== last.path) branch = undefined
       last = session
@@ -180,7 +175,9 @@ export async function createReader($: EngineInterface, isStill = false) {
         ...session,
         ...settings,
         ...choices,
-        ...names,
+        session: sessions.session,
+        computer,
+        ...(sessions.waiting ? { waiting: { names: sessions.waiting.names, seconds: wholeMinutes((now - sessions.waiting.since) / 1000) } } : {}),
         history: { ...history },
         effort: effortInUse ?? settings.effort,
         branch,

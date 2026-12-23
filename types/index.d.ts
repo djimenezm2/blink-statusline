@@ -31,6 +31,8 @@ export type View = Choices & {
   session?: string
   /** The name of the computer, absent until it is read */
   computer?: string
+  /** The other sessions of the computer that stopped to ask something, the oldest first, and how long that one waits */
+  waiting?: { names: string[]; seconds: number }
   effort?: string
   isFast: boolean
   /** Whether the person asked for less motion */
