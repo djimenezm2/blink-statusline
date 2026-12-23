@@ -247,9 +247,11 @@ test('a folder Git cannot read is not taken for one outside a repository', async
 
 test('the greeting writes the installed version letter by letter after the title', async () => {
   const title = (frame: number) => text(textRow(frame, 1, '1.0.1'))
-  expect(title(FRAMES - 1)).toBe('Status Line v1.0.1')
-  expect([6, 7, 8, 9].map(title)).toEqual(['Stat▌', 'Status L▌', 'Status Line ▌', 'Status Line v1.0▌'])
-  expect(text(textRow(FRAMES - 1, 1, ''))).toBe('Status Line')
+  expect(title(FRAMES - 1)).toBe('Blink Status Line v1.0.1')
+  expect([6, 7, 8, 9].map(title)).toEqual(['Blink▌', 'Blink Stat▌', 'Blink Status Li▌', 'Blink Status Line v1▌'])
+  expect(text(textRow(FRAMES - 1, 1, ''))).toBe('Blink Status Line')
+  // The line below is as long as the longest text
+  expect(text(textRow(FRAMES - 1, 4, '1.0.1'))).toBe('━'.repeat('Blink Status Line v1.0.1'.length))
 })
 
 test('the greeting lasts three seconds', async () => {
