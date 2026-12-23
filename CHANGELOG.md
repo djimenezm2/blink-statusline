@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.7.0...v1.8.0) (2026-12-23)
+
+
+### Features
+
+* show the time and the weather of a city ([#29](https://github.com/djimenezm2/claude-code-statusline/issues/29)) ([bebc90f](https://github.com/djimenezm2/claude-code-statusline/commit/bebc90fae386b57bcf8f6a7ca6a4fb6a970a62be))
+* use the icons of the Nerd Fonts where the computer has them ([#30](https://github.com/djimenezm2/claude-code-statusline/issues/30)) ([5506389](https://github.com/djimenezm2/claude-code-statusline/commit/550638910efb6d5a156919fd9870dabb9ec53251))
+
 ## [1.7.0](https://github.com/djimenezm2/claude-code-statusline/compare/v1.6.0...v1.7.0) (2026-12-23)
 
 
