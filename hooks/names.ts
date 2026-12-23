@@ -16,12 +16,11 @@ export async function readComputer($: EngineInterface, platform: string | undefi
  * Make the reader of the name of the session, which Claude Code keeps in a folder with one small file per open session
  *
  * It gives undefined when the session has no name or no file is about it, and rejects when the folder cannot be read.
- * Every file is read once, and again when it changed while it is the one of this session or none is
+ * A file is read again only when it changed
  */
 export function createSessionName($: EngineInterface, folder: string) {
   type Known = { mtimeMs: number; id?: string; name?: string }
   const known = new Map<string, Known>()
-  let own: string | undefined
 
   return async (): Promise<string | undefined> => {
     const id = await $.session.id()
@@ -29,8 +28,7 @@ export function createSessionName($: EngineInterface, folder: string) {
     const files = (await $.fs.list(folder)).filter(({ name }) => name.endsWith('.json'))
     for (const file of known.keys()) if (!files.some(({ name }) => name === file)) known.delete(file)
     await Promise.all(files.map(async ({ name: file, mtimeMs }) => {
-      const last = known.get(file)
-      if (last && (last.mtimeMs === mtimeMs || (own !== undefined && own !== file))) return
+      if (known.get(file)?.mtimeMs === mtimeMs) return
       try {
         const { sessionId, name } = JSON.parse(await $.fs.read(`${folder}/${file}`))
         known.set(file, { mtimeMs, id: sessionId, name: cleanName(name) })
@@ -39,8 +37,6 @@ export function createSessionName($: EngineInterface, folder: string) {
       }
     }))
     // A window that closed badly leaves its file, so the last one written counts
-    const [newest] = [...known].filter(([, one]) => one.id === id).sort(([, a], [, b]) => b.mtimeMs - a.mtimeMs)
-    own = newest?.[0]
-    return newest?.[1].name
+    return [...known.values()].filter(one => one.id === id).sort((a, b) => b.mtimeMs - a.mtimeMs)[0]?.name
   }
 }

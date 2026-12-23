@@ -134,6 +134,24 @@ test('a conversation resumed after its window crashed takes the name of the new 
   expect(await read()).toBe('New')
 })
 
+test('a window that resumes a conversation left by a crashed one takes its own name, also when its file changes later', async () => {
+  const files = new Map([['10.json', { sessionId: 'two', name: 'Old', mtimeMs: 1 }], ['20.json', { sessionId: 'one', name: 'First', mtimeMs: 5 }]])
+  let id = 'one'
+  const engine = {
+    session: { id: async () => id },
+    fs: {
+      list: async () => [...files].map(([name, { mtimeMs }]) => ({ name, mtimeMs })),
+      read: async (path: string) => JSON.stringify(files.get(path.replace('/sessions/', ''))),
+    },
+  } as unknown as EngineInterface
+  const read = createSessionName(engine, '/sessions')
+  expect(await read()).toBe('First')
+  id = 'two'
+  expect(await read()).toBe('Old')
+  files.set('20.json', { sessionId: 'two', name: 'Second', mtimeMs: 6 })
+  expect(await read()).toBe('Second')
+})
+
 test('files that do not tell their session are read again only when they change', async () => {
   let reads = 0
   const engine = {
