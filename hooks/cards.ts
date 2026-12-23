@@ -92,15 +92,15 @@ function namesRow({ session, computer }: View, width: number): Part[] | undefine
 
 /** The icon of each sky from the Nerd Fonts, the one any font has, and its color */
 const SKIES: Record<Sky, [string, string, string]> = {
-  sun: ['\u{f0599}', '☀', '#ffd74c'],
+  sun: ['\u{f0599}', '☼', '#ffd74c'],
   moon: ['\u{f0594}', '☾', '#e8e2c4'],
-  sunAndClouds: ['\u{f0595}', '☁', '#ffd74c'],
-  moonAndClouds: ['\u{f0f31}', '☁', '#e8e2c4'],
-  clouds: ['\u{f0590}', '☁', '#b8c0c8'],
+  sunAndClouds: ['\u{f0595}', '≈', '#ffd74c'],
+  moonAndClouds: ['\u{f0f31}', '≈', '#e8e2c4'],
+  clouds: ['\u{f0590}', '≈', '#b8c0c8'],
   fog: ['\u{f0591}', '≡', '#b8c0c8'],
-  rain: ['\u{f0597}', '☂', '#7fb8dd'],
+  rain: ['\u{f0597}', '⋮', '#7fb8dd'],
   storm: ['\u{f0593}', 'ϟ', '#ffd74c'],
-  snow: ['\u{f0598}', '❄', '#d8eef8'],
+  snow: ['\u{f0598}', '❆', '#d8eef8'],
 }
 const CLOCK = ['\u{f0150}', '◷'] as const
 
@@ -117,9 +117,13 @@ function clockRow({ time, weather, hasFontIcons }: View, width: number): Part[] 
 }
 
 /** Write the city with its country, or how to choose one until the person does */
-function placeRow({ time, place }: View, width: number): Part[] {
+function placeRow({ time, place, isRemote }: View, width: number): Part[] {
   if (time === undefined || place === 'off') return []
-  if (!place) return fitting([[label('Set your city with /statusline weather <city>')], [label('/statusline weather <city>')]], width)
+  if (!place) {
+    // Over SSH the city of the connection is the one of the other computer, so it is written by hand
+    const command = `/blink weather ${isRemote ? '<city>' : 'here'}`
+    return fitting([[label(`Set your city with ${command}`)], [label(command)]], width)
+  }
   return fitting([[label([place.city, place.country].filter(part => part).join(', '))], [label(place.city)]], width)
 }
 

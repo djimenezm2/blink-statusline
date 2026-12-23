@@ -410,7 +410,7 @@ test('the companion stops or starts moving in the same pose when the person asks
   expect([true, true, false, false, true].map(runningAfter)).toEqual([1, 1, 0, 0, 1])
 })
 
-test('the command understands the greeting and the styles, and leaves the rest to Claude Code', async () => {
+test('the command understands the greeting and the styles, and anything else asks for the list', async () => {
   expect(askedOf('hello')).toEqual({ kind: 'hello' })
   expect(askedOf('style')).toEqual({ kind: 'list' })
   expect(askedOf('style cards')).toEqual({ kind: 'style', style: 'cards' })
@@ -418,7 +418,8 @@ test('the command understands the greeting and the styles, and leaves the rest t
   expect(askedOf('companion off')).toEqual({ kind: 'companion', isOn: false })
   expect(askedOf('companion on')).toEqual({ kind: 'companion', isOn: true })
   expect(askedOf('companion')).toEqual({ kind: 'companion' })
-  expect(askedOf('')).toBe(undefined)
-  expect(askedOf('show my git branch')).toBe(undefined)
+  for (const other of ['', 'show my git branch', 'companion maybe', 'usage maybe', 'nope']) expect(askedOf(other)).toEqual({ kind: 'help' })
+  expect(askedOf('usage')).toEqual({ kind: 'usage' })
+  expect(askedOf('usage off')).toEqual({ kind: 'usage', isOn: false })
   expect(Object.keys(STYLES)).toEqual(['original', 'cards'])
 })

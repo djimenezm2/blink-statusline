@@ -21,6 +21,8 @@ export type Choices = {
   place?: Place | 'off'
   /** Whether the icons come from the Nerd Fonts, absent until they choose, when it depends on the fonts of the computer */
   hasFontIcons?: boolean
+  /** Whether the plan limits are saved in files, which they are until the person turns it off */
+  savesUsage?: boolean
 }
 
 /** What the companion does and the frame of it on screen, which is a step of its way in or out while it changes */
@@ -44,6 +46,8 @@ export type View = Choices & {
   session?: string
   /** The name of the computer, absent until it is read */
   computer?: string
+  /** Whether the person is in another computer, connected over SSH */
+  isRemote?: boolean
   /** The hour and the minutes in the city of the person, or in the time zone of the computer without one */
   time?: string
   /** The weather of the city, absent until it is read */
@@ -68,6 +72,6 @@ export type View = Choices & {
 
 declare module 'claude-code' {
   interface PluginState {
-    statusline: { frame: Frame; figures: View | null; companion: Companion }
+    'blink-statusline': { frame: Frame; figures: View | null; companion: Companion }
   }
 }

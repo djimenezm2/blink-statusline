@@ -8,7 +8,8 @@ import type { Part } from './parts'
 import { createReader } from './sources'
 import { askedOf, choicesFrom } from './styles'
 import { hasIconFont } from './fonts'
-import { findCity, readWeather, skyOf, timeIn, wholeName } from './weather'
+import { isRemote } from './remote'
+import { cityHere, findCity, readWeather, skyOf, timeIn, wholeName } from './weather'
 import type { Place, Sky, View } from '../types'
 
 const LIMA: Place = { city: 'Lima', region: 'Lima Province', country: 'Peru', latitude: -12.04, longitude: -77.03, timezone: 'America/Lima' }
@@ -57,10 +58,11 @@ test('the end of each row at the right has the names, the time with the weather,
     expect(rows.map(row => widthOf(row) + (hasCompanion ? COMPANION_WIDTH + 1 : 0))).toEqual(Array(4).fill(width))
     return rows.slice(0, 3).map(row => text(row).split(/ {2,}/).at(-1))
   }
-  expect(ends(VIEW)).toEqual(['Payments │ office-desktop', '◷ 14:32 · ☀ 19°', 'Lima, Peru'])
+  expect(ends(VIEW)).toEqual(['Payments │ office-desktop', '◷ 14:32 · ☼ 19°', 'Lima, Peru'])
   expect(ends({ ...VIEW, hasFontIcons: true })[1]).toBe('\u{f0150} 14:32 · \u{f0599} 19°')
   expect(ends({ ...VIEW, weather: undefined })[1]).toBe('◷ 14:32')
-  expect(ends({ ...VIEW, weather: undefined, place: undefined })).toEqual(['Payments │ office-desktop', '◷ 14:32', 'Set your city with /statusline weather <city>'])
+  expect(ends({ ...VIEW, weather: undefined, place: undefined })).toEqual(['Payments │ office-desktop', '◷ 14:32', 'Set your city with /blink weather here'])
+  expect(ends({ ...VIEW, weather: undefined, place: undefined, isRemote: true })[2]).toBe('Set your city with /blink weather <city>')
   const isOff = ends({ ...VIEW, weather: undefined, place: 'off' })
   expect([isOff[1], isOff[2]!.trim()]).toEqual(['◷ 14:32', ''])
 })
@@ -154,11 +156,12 @@ test('without an answer the last weather stays for two hours, and the service is
 test('the command takes a city of several words, and a saved city that is not whole does not count', async () => {
   expect(askedOf('weather')).toEqual({ kind: 'weather' })
   for (const off of ['off', 'OFF']) expect(askedOf(`weather ${off}`)).toEqual({ kind: 'weather', city: 'off' })
+  expect(askedOf('weather Here')).toEqual({ kind: 'weather', city: 'here' })
   expect(askedOf('weather on')).toEqual({ kind: 'weather' })
   expect(askedOf('weather  New   York, United States ')).toEqual({ kind: 'weather', city: 'New York, United States' })
   expect(askedOf('icons nerd')).toEqual({ kind: 'icons', hasFontIcons: true })
   expect(askedOf('icons simple')).toEqual({ kind: 'icons', hasFontIcons: false })
-  expect(askedOf('icons other')).toBe(undefined)
+  expect(askedOf('icons other')).toEqual({ kind: 'help' })
   expect(choicesFrom({ place: LIMA, hasFontIcons: true })).toEqual({ style: 'cards', hasCompanion: true, place: LIMA, hasFontIcons: true })
   expect(choicesFrom({ hasFontIcons: false }).hasFontIcons).toBe(false)
   expect(choicesFrom({ hasFontIcons: 'yes' }).hasFontIcons).toBe(undefined)
@@ -218,7 +221,6 @@ test('the icons of the Nerd Fonts are used where the computer has a font with th
   expect(await hasIconFont(computer({}, {}, 'Hack Nerd Font\n'), 'linux', '/home/me')).toBe(true)
   expect(await hasIconFont(computer({}, {}, ''), 'linux', '/home/me')).toBe(false)
   expect(await hasIconFont(computer({}), 'linux', '/home/me')).toBe(false)
-  expect(await hasIconFont(computer({ [mac]: ['HackNerdFont-Regular.ttf'] }, { SSH_CONNECTION: 'x' }), 'macos', '/Users/me')).toBe(false)
 })
 
 test('the fonts are looked at once, and what the person chose counts more', async () => {
@@ -244,4 +246,58 @@ test('the fonts are looked at once, and what the person chose counts more', asyn
   store.set('choices', { style: 'cards', hasCompanion: true, hasFontIcons: false })
   expect(await icons()).toBe(false)
   expect(looks).toBe(1)
+  // Over SSH the fonts of this computer are not looked at
+  store.set('choices', { style: 'cards', hasCompanion: true })
+  Object.assign(engine, { env: { get: async (name: string) => (name === 'SSH_CONNECTION' ? '10.0.0.1' : undefined) } })
+  const away = await createReader(engine)
+  await away.read()
+  for (let j = 0; j < 60; j += 1) await Promise.resolve()
+  const { hasFontIcons, isRemote: isAway } = await away.read()
+  expect([hasFontIcons, isAway, looks]).toEqual([false, true, 1])
+})
+
+test('a person over SSH is known by the variable, or by tmux when the session is older than the connection', async () => {
+  const computer = (env: Record<string, string>, tmux?: string) => ({
+    env: { get: async (name: string) => env[name] },
+    process: { run: async () => {
+      if (tmux === undefined) throw new Error('no such command')
+      return { stdout: tmux }
+    } },
+  }) as unknown as EngineInterface
+  expect(await isRemote(computer({ SSH_CONNECTION: '10.0.0.1' }))).toBe(true)
+  expect(await isRemote(computer({ TMUX: '/tmp/tmux' }, 'SSH_CONNECTION=10.0.0.1\n'))).toBe(true)
+  // tmux writes a minus before a variable that was removed
+  expect(await isRemote(computer({ TMUX: '/tmp/tmux' }, '-SSH_CONNECTION\n'))).toBe(false)
+  expect(await isRemote(computer({ TMUX: '/tmp/tmux' }))).toBe(false)
+  expect(await isRemote(computer({ TMUX: '/tmp/tmux', SSH_CONNECTION: '10.0.0.1' }, '-SSH_CONNECTION\n'))).toBe(false)
+  expect(await isRemote(computer({ TMUX: '/tmp/tmux', SSH_CONNECTION: '10.0.0.1' }))).toBe(true)
+  expect(await isRemote(computer({}, 'SSH_CONNECTION=10.0.0.1\n'))).toBe(false)
+})
+
+test('the city of the connection is found, and one that is not known is not guessed', async () => {
+  const answer = { city: 'Lima', region: 'Lima Province', country: 'Peru', latitude: '-12.04', longitude: '-77.03', timezone: 'America/Lima', ip: '203.0.113.7' }
+  const { engine, asked } = service(() => answer)
+  expect(await cityHere(engine)).toEqual(LIMA)
+  expect(asked).toEqual(['https://get.geojs.io/v1/ip/geo.json'])
+  expect(await cityHere(service(() => ({ ...answer, city: undefined })).engine)).toBe(undefined)
+  expect(await cityHere(service(() => ({ ...answer, latitude: 'nil' })).engine)).toBe(undefined)
+})
+
+test('the choices made with the old name of the plugin are kept, and never over the ones of now', async () => {
+  const OLD = { style: 'original', hasCompanion: false, place: LIMA, hasFontIcons: true }
+  const { engine, store } = service(() => undefined)
+  Object.assign(engine, {
+    session: { info: async () => ({ platform: 'linux' }), id: async () => 'one', model: async () => 'claude-opus-5-6', cwd: async () => '/a', usage: async () => ({ rateLimits: [], startedAt: 0, context: {} }) },
+    env: { get: async (name: string) => (name === 'HOME' ? '/home/me' : undefined) }, settings: { read: async () => ({}) }, process: { run: async () => ({ stdout: '' }) },
+    fs: {
+      list: async (folder: string) => (folder === '/home/me/.claude/plugins/store' ? ['other-1.json', 'statusline_inline-2.json', 'statusline_claude-code-statusline-3.json'].map(name => ({ name, kind: 'file', mtimeMs: 1 })) : []),
+      stat: async () => ({ mtimeMs: 1 }),
+      read: async (path: string) => (path.endsWith('statusline_claude-code-statusline-3.json') ? JSON.stringify({ choices: OLD, weather: {} }) : ''),
+    },
+  })
+  const { style, place, hasFontIcons } = await (await createReader(engine)).read()
+  expect({ style, place, hasFontIcons }).toEqual({ style: 'original', place: LIMA, hasFontIcons: true })
+  expect(store.get('choices')).toEqual(OLD)
+  store.set('choices', { style: 'cards', hasCompanion: true })
+  expect((await (await createReader(engine)).read()).style).toBe('cards')
 })

@@ -8,8 +8,9 @@ import type { Ticks } from './machine'
 import { createSessionName, readComputer } from './names'
 import { modelName, parseGit, savedEffort, shortPath } from './session'
 import { choicesFrom, DEFAULTS } from './styles'
-import { createSharedLimits, limitsOf } from './usage'
+import { createSharedLimits, limitsOf, usageFolder } from './usage'
 import { hasIconFont } from './fonts'
+import { isRemote } from './remote'
 import type { Limits } from './usage'
 import { readWeather, timeIn } from './weather'
 import type { Choices, Percents, View } from '../types'
@@ -93,6 +94,16 @@ export async function readChoices($: EngineInterface): Promise<Choices> {
   return choicesFrom(await $.store.get('choices'))
 }
 
+/** Save the choices the person made while the plugin was called statusline, when there are none with its name of now */
+async function bringOldChoices($: EngineInterface, configFolder: string) {
+  if ((await $.store.get('choices')) !== undefined) return
+  const folder = `${configFolder}/plugins/store`
+  const old = (await $.fs.list(folder)).find(({ name }) => /^statusline_claude-code-statusline-.*\.json$/.test(name))
+  const { choices } = old ? JSON.parse(await $.fs.read(`${folder}/${old.name}`)) : {}
+  // Another session can have saved a choice meanwhile, which stays
+  if (choices) await $.store.set('choices', choicesFrom(choices), { ifVersion: 0 })
+}
+
 /** Drop the percentages not known yet and round the rest to the whole ones on screen */
 function wholePercents(percents: { [key in keyof Percents]: number | undefined }): Percents {
   const known = Object.entries(percents).filter(([, percent]) => percent !== undefined)
@@ -108,14 +119,16 @@ function wholePercents(percents: { [key in keyof Percents]: number | undefined }
  * Whether the person asked for less motion is given, and read again with the rest of the settings
  */
 export async function createReader($: EngineInterface, isStill = false) {
-  const [{ platform }, usageFolder, unixHome, windowsHome, configFolder] = await Promise.all([
-    $.session.info(), $.env.get('CLAUDE_STATUSLINE_USAGE_DIR'), $.env.get('HOME'), $.env.get('USERPROFILE'), $.env.get('CLAUDE_CONFIG_DIR'),
+  const [{ platform }, folder, unixHome, windowsHome, configFolder] = await Promise.all([
+    $.session.info(), usageFolder($).catch(() => undefined), $.env.get('HOME'), $.env.get('USERPROFILE'), $.env.get('CLAUDE_CONFIG_DIR'),
   ])
   const home = (platform === 'windows' ? windowsHome : unixHome) ?? unixHome
-  const shared = usageFolder ? await createSharedLimits($, usageFolder, `${configFolder || home}/.claude.json`) : undefined
+  const shared = folder ? await createSharedLimits($, folder, `${configFolder || home}/.claude.json`) : undefined
   const readSessionName = createSessionName($, `${configFolder || `${home}/.claude`}/sessions`)
   const history: NonNullable<View['history']> = { cpu: [], ram: [] }
+  await bringOldChoices($, configFolder || `${home}/.claude`).catch(() => {})
   let choices = await readChoices($).catch(() => DEFAULTS)
+  const savesUsage = () => choices.savesUsage !== false
   const running = new Set<string>()
   let calls = 0
   let last: { model: string; path: string } | undefined
@@ -127,6 +140,7 @@ export async function createReader($: EngineInterface, isStill = false) {
   let names: Pick<View, 'session' | 'computer'> = {}
   let weather: View['weather']
   let hasFont: boolean | undefined
+  let isAway: boolean | undefined
 
   const apart = (name: string, everyCalls: number, start: () => Promise<unknown>) => {
     if (calls % everyCalls !== 0 || running.has(name)) return
@@ -165,27 +179,33 @@ export async function createReader($: EngineInterface, isStill = false) {
         const computer = await readComputer($, platform)
         names = { ...names, computer }
       })
-    if (hasFont === undefined) apart('fonts', 5, async () => (hasFont = await hasIconFont($, platform, home)))
+    if (isAway === undefined)
+      apart('fonts', 5, async () => {
+        const away = await isRemote($)
+        // Over SSH the terminal and its fonts are in the other computer
+        hasFont = !away && (await hasIconFont($, platform, home))
+        isAway = away
+      })
     apart('weather', 5, async () => {
       const { place } = choices
       const read = place && place !== 'off' ? await readWeather($, place) : undefined
       // The city can change while its weather is read
       if (choices.place === place) weather = read
     })
-    if (shared) apart('usage', 10, () => shared.sync())
+    if (shared) apart('usage', 10, () => (savesUsage() ? shared.sync() : shared.clear()))
   }
 
   return {
     /** Keep the effort of the last message, or undefined when its model has none */
     noteEffort: (effort: string | undefined) => (effortInUse = effort),
     /** Note that a message is sent, and give what to call when it ends, with whether an answer came */
-    startStep: () => shared?.startStep() ?? (async (_isAnswered: boolean) => {}),
+    startStep: () => (shared && savesUsage() ? shared.startStep() : async (_isAnswered: boolean) => {}),
     /** Use some choices from now on, without waiting to read them again */
     noteChoices,
     async read(): Promise<View> {
       startSlowReadings()
       calls += 1
-      const { now, ...session } = await readSession($, home, limits => shared?.choose(limits) ?? limits)
+      const { now, ...session } = await readSession($, home, limits => (shared && savesUsage() ? shared.choose(limits) : limits))
       if (last && session.model !== last.model) effortInUse = undefined
       if (last && session.path !== last.path) branch = undefined
       last = session
@@ -202,6 +222,7 @@ export async function createReader($: EngineInterface, isStill = false) {
         time: timeIn(now, choices.place && choices.place !== 'off' ? choices.place.timezone : undefined),
         weather,
         hasFontIcons: choices.hasFontIcons ?? hasFont,
+        isRemote: isAway,
         history: { ...history },
         effort: effortInUse ?? settings.effort,
         branch,

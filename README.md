@@ -2,9 +2,9 @@
   <img src="assets/blink.svg" width="168" alt="Blink, a small round creature with a light on its head">
 </p>
 
-# Status Line for Claude Code
+# Blink Status Line
 
-A status line that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles. Every computer starts with the cards, where Blink stays as a companion:
+A status line for Claude Code that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles. Every computer starts with the cards, where Blink stays as a companion:
 
 ```
                                                                       ~/code/my-app │ main +2 ~5 ?1
@@ -31,13 +31,13 @@ It works on Linux, macOS and Windows. On Windows it needs [Git for Windows](http
 In a terminal session of Claude Code:
 
 ```
-/plugin install statusline --marketplace djimenezm2/claude-code-statusline
+/plugin install blink-statusline --marketplace djimenezm2/blink-statusline
 ```
 
 Or from a shell:
 
 ```
-claude plugin install statusline --marketplace djimenezm2/claude-code-statusline
+claude plugin install blink-statusline --marketplace djimenezm2/blink-statusline
 ```
 
 It is installed once per computer, for every project. Sessions that were already open show it after `/reload-plugins`.
@@ -48,15 +48,18 @@ It needs a version of Claude Code that runs plugins with a hooks module. It was 
 
 Paste this in Claude Code:
 
-> Install the status line from https://github.com/djimenezm2/claude-code-statusline and turn on its automatic updates, following its README
+> Install the status line from https://github.com/djimenezm2/blink-statusline and turn on its automatic updates, following its README
 
 Steps for Claude:
 
-1. Run `claude plugin install statusline --marketplace djimenezm2/claude-code-statusline`.
+1. Run `claude plugin install blink-statusline --marketplace djimenezm2/blink-statusline`.
 2. If the person asked for automatic updates, add `"autoUpdate": true` to the marketplace in `~/.claude/settings.json` as shown below, keeping everything else in the file.
 3. If the settings already have a `statusLine` command, tell the person that this plugin is drawn in its place, and ask before removing it.
-4. Ask the person if they want you to watch their plan limits. If they do, follow [Let Claude watch your plan limits](#let-claude-watch-your-plan-limits).
-5. Tell the person to run `/reload-plugins` in the sessions that are already open.
+4. Tell the person to run `/reload-plugins` in the sessions that are already open.
+
+## If you had it with its old name
+
+It was called `statusline`. It changes to its new name when it updates, and keeps your choices. To update by hand, run `claude plugin marketplace update claude-code-statusline` and open a session. The first session after the update opens without the status line, which appears with `/reload-plugins`. The commands that began with `/statusline` now begin with `/blink`.
 
 ## Automatic updates
 
@@ -66,7 +69,7 @@ Claude Code leaves them off for marketplaces that are not its own. Turn them on 
 {
   "extraKnownMarketplaces": {
     "claude-code-statusline": {
-      "source": { "source": "github", "repo": "djimenezm2/claude-code-statusline" },
+      "source": { "source": "github", "repo": "djimenezm2/blink-statusline" },
       "autoUpdate": true
     }
   }
@@ -77,7 +80,7 @@ Each new version is downloaded when a session starts. To update by hand:
 
 ```
 claude plugin marketplace update claude-code-statusline
-claude plugin update statusline@claude-code-statusline
+claude plugin update blink-statusline@claude-code-statusline
 ```
 
 ## What it shows
@@ -99,17 +102,19 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 
 | Command | What it does |
 | --- | --- |
-| `/statusline style` | Lists the styles and marks the one in use |
-| `/statusline style cards` | Blocks of color, with the last fifteen seconds of the processor and the memory, and Blink as a companion, which is the style everyone starts with |
-| `/statusline style original` | Rows with aligned columns |
-| `/statusline companion off` | Hides the companion of the cards, and `on` brings it back |
-| `/statusline weather <city>` | Shows the time and the weather of a city, such as `/statusline weather Cartagena, Colombia`. It answers with the city it found, and `off` hides the weather |
-| `/statusline icons nerd` | Draws the clock and the weather with the icons of the [Nerd Fonts](https://www.nerdfonts.com/), and `simple` with plain symbols |
-| `/statusline hello` | Plays the greeting again |
+| `/blink style` | Lists the styles and marks the one in use |
+| `/blink style cards` | Blocks of color, with the last fifteen seconds of the processor and the memory, and Blink as a companion, which is the style everyone starts with |
+| `/blink style original` | Rows with aligned columns |
+| `/blink companion off` | Hides the companion of the cards, and `on` brings it back |
+| `/blink weather here` | Finds your city by your internet connection, and shows its time and weather. With a VPN it can be the city of the VPN, and over SSH the city is written by hand |
+| `/blink weather <city>` | Shows the time and the weather of a city, such as `/blink weather Cartagena, Colombia`. It answers with the city it found, and `off` hides the weather |
+| `/blink icons nerd` | Draws the clock and the weather with the icons of the [Nerd Fonts](https://www.nerdfonts.com/), and `simple` with plain symbols |
+| `/blink usage off` | Stops saving the plan limits in files and removes the ones in the folder of the plugin, and `on` saves them again |
+| `/blink hello` | Plays the greeting again |
 
-A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
+A choice counts for every session of the computer, also the ones already open. `/blink` alone lists the commands, and Claude knows them too, so you can ask how to change something.
 
-The cards take four rows and the whole width of the terminal, with the name of the session and the one of the computer at the top right, such as `Payments │ office-desktop`. Below go the time and, once you choose a city, its weather in degrees Celsius. The clock and the weather have the icons of the Nerd Fonts when the computer has one of them installed, from version 3, and plain symbols when it does not. If you see empty boxes, your terminal uses another font, and `/statusline icons simple` draws the symbols. Over SSH the fonts of your computer cannot be seen from the other one, so turn the icons on there with `/statusline icons nerd`.
+The cards take four rows and the whole width of the terminal, with the name of the session and the one of the computer at the top right, such as `Payments │ office-desktop`. Below go the time and, once you choose a city, its weather in degrees Celsius. The clock and the weather have the icons of the Nerd Fonts when the computer has one of them installed, from version 3, and plain symbols when it does not. If you see empty boxes, your terminal uses another font, and `/blink icons simple` draws the symbols. Over SSH the fonts of your computer cannot be seen from the other one, so turn the icons on there with `/blink icons nerd`.
 
 In a narrower terminal the names are cut first, then the charts show ten seconds, then Blink leaves and then the names. Under about 95 columns the original style is drawn.
 
@@ -137,39 +142,28 @@ When `prefersReducedMotion` is on in the settings, sessions open without the gre
 
 ## Let Claude watch your plan limits
 
-The status line can save your plan limits in files, so Claude reads them instead of asking you to run `/usage`. Ask Claude to set it up with this section.
+The status line saves your plan limits in files on your computer, and Claude reads them with a skill, so you can ask how much of the week is left without running `/usage`. There is nothing to set up.
 
 With those files every session shows the newest limits any session of its account received, so a session you left open is up to date too. Sessions in different accounts never mix. After you change to an account without figures yet, the limits stay empty until its first message. A session that signs in with a token, a key or another provider shows only its own.
 
-Steps for Claude:
-
-1. Create the folder `~/.local/state/claude-usage` and set `CLAUDE_STATUSLINE_USAGE_DIR` to its absolute path under `env` in `~/.claude/settings.json`, keeping everything else in the file.
-2. Save the rules below as a memory for all projects, and tell the person where you saved them.
-
-Rules to save:
-
-- The status line writes `<session>.json` in that folder every 10 seconds, one file per open session, with `five_hour_pct`, `five_hour_resets_at`, `seven_day_pct`, `seven_day_resets_at`, `model`, `session`, `account`, `organization`, `received_at` and `written_at`. The times are in seconds since 1970, and a limit the account does not have is empty.
-- Read those files to know how much of the plan is used, and never ask the person to run `/usage`.
-- `account` is the email the limits belong to and `received_at` is when they arrived. For each `account` and `organization` use the file with the newest `received_at` whose reset is still ahead, also when its percentage is lower. `written_at` only tells that the session is open.
-- A file with an empty `account` has limits from an unknown account, so use it only when no other file has them.
-- The figures belong to the account, so other sessions move them too. When one goes down, look at which session and model wrote it before explaining it.
-- Read them before and after launching agents or long work, and tell the person the change.
-- When the person allows work up to a percentage, it is the figure the limit reaches and not that many points more. At that figure start nothing new and let what is running finish.
+- Claude opens the skill when it needs the figures. To have it look at them always at some moment, such as before launching agents, ask Claude to keep that as a memory.
+- Files that nobody wrote for 15 days are removed, and `/blink usage off` stops the saving and removes them all. After you turn it on again, the limits show from the next message.
+- To keep the files in a folder of yours, set `CLAUDE_STATUSLINE_USAGE_DIR` to its absolute path under `env` in `~/.claude/settings.json`. Nothing is removed from that folder.
 
 ## Privacy
 
-The status line reads everything on your computer and sends nothing anywhere, except when you choose a city for the weather. Then it asks [Open-Meteo](https://open-meteo.com/) for that city, or for similar names when it finds none, and for the weather of its coordinates every half hour while a session is open, once for the whole computer. Open-Meteo receives the city, the coordinates and the internet address of the computer. It is free for non-commercial use, under [its terms](https://open-meteo.com/en/terms), and `/statusline weather off` stops it.
+The status line reads everything on your computer and sends nothing anywhere, except when you choose a city for the weather. With `/blink weather here` it asks [GeoJS](https://www.geojs.io/) once where your internet address is, and only when you write it. With a city you write it asks [Open-Meteo](https://open-meteo.com/) for it, or for similar names when it finds none. Then it asks Open-Meteo for the weather of its coordinates every half hour while a session is open, once for the whole computer. Open-Meteo receives the city, the coordinates and the internet address of the computer. It is free for non-commercial use, under [its terms](https://open-meteo.com/en/terms), and `/blink weather off` stops it.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The temperature is rounded.
 
 The name of the session is read from the files Claude Code keeps about the open sessions in `~/.claude/sessions`. A session without a name there shows only the name of the computer.
 
-The plan limits are saved in files on your computer only when `CLAUDE_STATUSLINE_USAGE_DIR` is set, as described above. Only then the email and the organization of your account are read from `.claude.json`, the file where Claude Code keeps your sign-in, and written in those files to tell your accounts apart. The status line does not show them or send them anywhere, but what Claude reads from those files becomes part of its conversation. The status line also checks whether the variables that sign in with a token, a key or another provider are set, and does not keep or show their values.
+The plan limits are saved in files on your computer, until you turn it off with `/blink usage off`. To tell your accounts apart, those files have the email and the organization of your account, read from `.claude.json`, the file where Claude Code keeps your sign-in. The status line does not show them or send them anywhere, but what Claude reads from those files becomes part of its conversation. The status line also checks whether the variables that sign in with a token, a key or another provider are set, and does not keep or show their values.
 
 ## Uninstall
 
 ```
-claude plugin uninstall statusline@claude-code-statusline
+claude plugin uninstall blink-statusline@claude-code-statusline
 ```
 
 ## Development

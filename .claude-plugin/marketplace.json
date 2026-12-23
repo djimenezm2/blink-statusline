@@ -1,5 +1,6 @@
 {
   "name": "claude-code-statusline",
   "owner": { "name": "David Jimenez" },
-  "plugins": [{ "name": "statusline", "source": "./" }]
+  "plugins": [{ "name": "blink-statusline", "source": "./" }],
+  "renames": { "statusline": "blink-statusline" }
 }
