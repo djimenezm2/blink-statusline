@@ -47,8 +47,12 @@ test('a narrower terminal cuts the session, then the computer, then the charts, 
 })
 
 test('a name with wide letters is cut by its columns', async () => {
-  const row = top({ ...VIEW, session: '支付系统迁移计划支付系统迁移计划支付系统迁移计划', computer: 'office-desktop' }, 135)
-  expect(row).toMatch(/[^ ]… │ office-desktop$| … │ office-desktop$/)
+  const isWide = (letter: string) => '支付系统迁移计划𠮷'.includes(letter)
+  for (let width = 130; width < 145; width += 1) {
+    const row = top({ ...VIEW, session: '支付𠮷系统迁移计划'.repeat(4) }, width)
+    expect(row).toMatch(/… │ office-desktop$/)
+    expect([...row].reduce((columns, letter) => columns + (isWide(letter) ? 2 : 1), 0) + COMPANION_WIDTH + 1).toBe(width)
+  }
 })
 
 test('the name of the computer is read in each system, without its domain', async () => {
@@ -63,6 +67,7 @@ test('the name of the session is found among the open ones, follows its changes 
   const files = new Map<string, { text: string; mtimeMs: number }>()
   const reads: string[] = []
   let id = 'one'
+  let hasFolder = false
   const put = (name: string, sessionId: string, title: string | undefined, mtimeMs: number) => void files.set(name, { text: JSON.stringify({ sessionId, name: title }), mtimeMs })
   const file = (path: string) => {
     const found = files.get(path.replace('/sessions/', ''))
@@ -72,13 +77,17 @@ test('the name of the session is found among the open ones, follows its changes 
   const engine = {
     session: { id: async () => id },
     fs: {
-      list: async () => [...files].map(([name, { mtimeMs }]) => ({ name, mtimeMs })),
-      stat: async (path: string) => ({ mtimeMs: file(path).mtimeMs }),
+      list: async () => {
+        if (!hasFolder) throw new Error('ENOENT')
+        return [...files].map(([name, { mtimeMs }]) => ({ name, mtimeMs }))
+      },
       read: async (path: string) => (reads.push(path), file(path).text),
     },
   } as unknown as EngineInterface
   const read = createSessionName(engine, '/sessions')
 
+  await expect(read()).rejects.toThrow()
+  hasFolder = true
   expect(await read()).toBe(undefined)
   put('10.json', 'one', 'Closed long ago', 1)
   put('11.json', 'one', 'Payments', 5)
@@ -88,12 +97,19 @@ test('the name of the session is found among the open ones, follows its changes 
   expect(await read()).toBe('Payments')
   expect(reads.some(path => path.endsWith('.key'))).toBe(false)
 
+  files.delete('13.json')
   reads.length = 0
   expect(await read()).toBe('Payments')
   expect(reads).toEqual([])
-  put('11.json', 'one', 'Pay\u001bments 2', 10)
+  put('11.json', 'one', 'Pay\u001bments\u202e 2', 10)
   expect(await read()).toBe('Payments 2')
   expect(reads).toEqual(['/sessions/11.json'])
+
+  // A file read while it is written keeps the name, and is read again
+  files.set('11.json', { text: '{"sess', mtimeMs: 10.5 })
+  expect(await read()).toBe('Payments 2')
+  put('11.json', 'one', 'Payments 3', 10.5)
+  expect(await read()).toBe('Payments 3')
 
   // The same window can go on with another conversation
   id = 'two'
@@ -101,6 +117,32 @@ test('the name of the session is found among the open ones, follows its changes 
   expect(await read()).toBe(undefined)
   put('11.json', 'two', 'Taxes', 12)
   expect(await read()).toBe('Taxes')
+})
+
+test('a conversation resumed after its window crashed takes the name of the new window', async () => {
+  const files = new Map([['10.json', { sessionId: 'one', name: 'Old', mtimeMs: 1 }]])
+  const engine = {
+    session: { id: async () => 'one' },
+    fs: {
+      list: async () => [...files].map(([name, { mtimeMs }]) => ({ name, mtimeMs })),
+      read: async (path: string) => JSON.stringify(files.get(path.replace('/sessions/', ''))),
+    },
+  } as unknown as EngineInterface
+  const read = createSessionName(engine, '/sessions')
+  expect(await read()).toBe('Old')
+  files.set('20.json', { sessionId: 'one', name: 'New', mtimeMs: 5 })
+  expect(await read()).toBe('New')
+})
+
+test('files that do not tell their session are read again only when they change', async () => {
+  let reads = 0
+  const engine = {
+    session: { id: async () => 'one' },
+    fs: { list: async () => [{ name: '1.json', mtimeMs: 1 }, { name: '2.json', mtimeMs: 1 }], read: async () => (reads += 1, '{"renamed":"one"}') },
+  } as unknown as EngineInterface
+  const read = createSessionName(engine, '/sessions')
+  for (let i = 0; i < 5; i += 1) expect(await read()).toBe(undefined)
+  expect(reads).toBe(2)
 })
 
 test('both names stay whichever is read first', async () => {

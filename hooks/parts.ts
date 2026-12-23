@@ -1,7 +1,7 @@
 /** A piece of a row drawn in one style */
 export type Part = { text: string; color?: string; backgroundColor?: string; isBold?: boolean; isDim?: boolean }
 
-const WIDE = /\p{Emoji_Presentation}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/u
+const WIDE = /\p{Emoji_Presentation}|[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u
 
 export const plain = (text: string): Part => ({ text })
 export const dim = (text: string): Part => ({ text, isDim: true })
