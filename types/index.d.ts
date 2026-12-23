@@ -10,8 +10,12 @@ export type StyleName = 'original' | 'cards'
 /** What the person chose for every session of the computer */
 export type Choices = { style: StyleName; hasCompanion: boolean }
 
-/** What the companion does and the frame of it on screen */
-export type Companion = { pose: 'works' | 'thinks' | 'needsYou' | 'awake' | 'rests'; frame: number }
+/** What the companion does and the frame of it on screen, which is a step of its way in or out while it changes */
+export type Companion = {
+  pose: 'works' | 'thinks' | 'needsYou' | 'awake' | 'rests'
+  frame: number
+  move?: 'arrives' | 'leaves'
+}
 
 /** Everything the status line shows as a percentage, absent where there is no figure yet */
 export type Percents = Partial<Record<'context' | 'fiveHour' | 'sevenDay' | 'ram' | 'swap' | 'cpu' | 'disk', number>>

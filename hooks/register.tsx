@@ -195,7 +195,7 @@ export const register: Register = on => {
     const frame = await read($, frameOnScreen)
     const view = await read($, figures)
 
-    const { pose, frame: step } = await read($, companionOnScreen)
+    const { pose, frame: step, move: way } = await read($, companionOnScreen)
     isDrawn = true
     // Nothing is drawn until the first figures are known
     const shown = view ? figuresIn(view, columns, maxRows) : { rows: [], hasCompanion: false }
@@ -211,7 +211,7 @@ export const register: Register = on => {
         ...textRow(frame, row, version),
       ])
     } else {
-      rows = withCompanion(shown, companion(pose, step))
+      rows = withCompanion(shown, companion(pose, step, way))
     }
     return <Box flexDirection="column">{rows.map(row => <Box>{draw(row, Text)}</Box>)}</Box>
   })

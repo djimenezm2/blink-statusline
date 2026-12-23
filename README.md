@@ -107,11 +107,21 @@ The time left until a limit starts over is written as `<1m` in its last minute.
 
 A choice counts for every session of the computer, also the ones already open. Anything else after `/statusline` still goes to the command of Claude Code with that name.
 
-The companion types on its computer while Claude uses tools, thinks while Claude thinks, calls you for a minute when it is your turn and then sleeps. It opens its eyes while you write, and sleeps again a minute after your last letter. The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
+The companion shows what the session does, and moves from one thing to the next step by step:
+
+| While | It |
+| --- | --- |
+| Claude uses tools | Puts on a helmet, with its light as the lamp, and types on its computer |
+| Claude thinks | Thinks with a graduation cap |
+| It is your turn | Waves and calls you for a minute, and then puts on its nightcap and sleeps |
+| You write | Wakes up, and sleeps again a minute after your last letter |
+
+When the session changes in the middle of a move, the companion goes back from where it is.
+The cards take four rows. In a narrower terminal their charts show ten seconds, then the companion leaves, and under about 95 columns the original style is drawn.
 
 In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
 
-When `prefersReducedMotion` is on in the settings, sessions open without the greeting and the companion stays still.
+When `prefersReducedMotion` is on in the settings, sessions open without the greeting, and the companion stays still and changes at once.
 
 ## Let Claude watch your plan limits
 

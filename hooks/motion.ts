@@ -1,4 +1,4 @@
-import { POSES } from './companion'
+import { ARRIVALS, DEPARTURES, POSES, STEP_MS } from './companion'
 import type { Pose } from './companion'
 import { FRAMES, FRAME_MS } from './greeting'
 import type { Companion, Frame, Percents, View } from '../types'
@@ -48,29 +48,61 @@ export function createGreeter(whenOver: () => void) {
   }
 }
 
-/** Make the mover of the companion, which runs a timer only while it can move and its pose has more than one frame */
+/**
+ * Give the steps from what the companion shows to another pose, first the way out of one and then the way in of the other
+ *
+ * A pose that was still arriving leaves from where it got to, and one that was still leaving comes back from there
+ */
+function wayTo(pose: Pose, { pose: shown, frame, move }: Companion): Companion[] {
+  const steps = (move: 'arrives' | 'leaves', of: Pose, from: number): Companion[] => {
+    const count = (move === 'arrives' ? ARRIVALS : DEPARTURES)[of]
+    return Array.from({ length: count }, (_, step) => ({ pose: of, frame: step, move })).slice(from)
+  }
+  if (move === 'leaves') {
+    if (pose === shown) return steps('arrives', pose, Math.round((1 - (frame + 1) / DEPARTURES[shown]) * ARRIVALS[pose]))
+    return [...steps('leaves', shown, frame + 1), ...steps('arrives', pose, 0)]
+  }
+  const gone = move === 'arrives' ? Math.round((1 - (frame + 1) / ARRIVALS[shown]) * DEPARTURES[shown]) : 0
+  return [...steps('leaves', shown, gone), ...steps('arrives', pose, 0)]
+}
+
+/** Make the mover of the companion, which runs a timer only while it can move and has something to move */
 export function createCompanion() {
   let timer: { cancel: () => void } | undefined
   let current: Pose | undefined
+  let shown: Companion | undefined
   let couldMove = false
   return {
-    /** Show a pose, moving with the given clock or still on its first frame without one */
+    /** Go to a pose step by step with the given clock, or draw its first frame at once without one */
     take(pose: Pose, every: Every | undefined, show: (companion: Companion) => void) {
       const canMove = every !== undefined
       if (pose === current && canMove === couldMove) return
+      const way = every && shown && pose !== current ? wayTo(pose, shown) : []
       current = pose
       couldMove = canMove
+      const draw = (next: Companion) => show((shown = next))
+      const repeat = () => {
+        timer?.cancel()
+        timer = undefined
+        let frame = 0
+        draw({ pose, frame })
+        const { frames, ms } = POSES[pose]
+        if (every && frames > 1) timer = every(ms, () => draw({ pose, frame: (frame = (frame + 1) % frames) }))
+      }
+      const [first, ...rest] = way
+      if (!every || !first) return repeat()
       timer?.cancel()
-      timer = undefined
-      let frame = 0
-      show({ pose, frame })
-      const { frames, ms } = POSES[pose]
-      if (every && frames > 1) timer = every(ms, () => show({ pose, frame: (frame = (frame + 1) % frames) }))
+      draw(first)
+      timer = every(STEP_MS, () => {
+        const next = rest.shift()
+        if (next) draw(next)
+        else repeat()
+      })
     },
-    /** Stop the timer, so the next pose starts again */
+    /** Stop the timer, so the next pose starts again without a way to it */
     stop() {
       timer?.cancel()
-      timer = current = undefined
+      timer = current = shown = undefined
     },
   }
 }
