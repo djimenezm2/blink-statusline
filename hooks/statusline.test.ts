@@ -51,14 +51,28 @@ test('figures Claude Code does not have yet are left out', async () => {
 test('the cell at the end of a lying bar gets nearer to the full tone as it fills up', async () => {
   for (const length of [6, 8, 10, 12, 16])
     for (let percent = 0; percent <= 100; percent += 1) {
-      const drawings = [bar(percent, length), cardBar(percent, length, 'upper', false, '#262626'), cardBar(percent, length, 'lower', false, '#262626')]
       const used = (percent * length) / 100
-      for (const drawing of drawings) expect(drawing.map(part => part.text.length)).toEqual([Math.floor(used), Math.ceil(used) - Math.floor(used), length - Math.ceil(used)])
+      expect(bar(percent, length).map(part => part.text.length)).toEqual([Math.floor(used), Math.ceil(used) - Math.floor(used), length - Math.ceil(used)])
     }
   const edge = (percent: number) => bar(percent, 10)[1]!
   expect([91, 95, 96, 99].map(percent => edge(percent).color)).toEqual(['#ffafaf', '#ffafaf', '#ff7f7f', '#ff7f7f'])
   expect([71, 75, 76, 79].map(percent => edge(percent).color)).toEqual(['#ffd7af', '#ffd7af', '#ffd77f', '#ffd77f'])
   expect([1, 5, 6, 9].map(percent => edge(percent).color)).toEqual(['#afd7af', '#afd7af', '#7fd77f', '#7fd77f'])
+})
+
+test('a bar in a card fills up from left to right in one tone, a little more with almost every percent', async () => {
+  const eighths = ' ▏▎▍▌▋▊▉█'
+  const lengths = Array.from({ length: 101 }, (_, percent) => {
+    const drawn = cardBar(percent)
+    expect(text(drawn).length).toBe(10)
+    const used = drawn.filter(part => part.text !== '' && part.color !== '#585858')
+    expect(used.every(part => part.color === toneOf(percent))).toBe(true)
+    return [...text(used)].reduce((sum, cell) => sum + eighths.indexOf(cell), 0)
+  })
+  // Each cell has eight steps, so a bar is at most half a step away from its percentage
+  lengths.forEach((length, percent) => expect(Math.abs(length - (percent * 80) / 100) <= 0.5).toBe(true))
+  expect(cardBar(38)[1]).toEqual({ text: '▊', color: '#7fd77f', backgroundColor: '#585858' })
+  expect([0, 0.4, 99.4, 99.6, 130].map(percent => text(cardBar(percent)))).toEqual(['█'.repeat(10), '█'.repeat(10), `${'█'.repeat(9)}▉`, '█'.repeat(10), '█'.repeat(10)])
 })
 
 test('only what reads as 100% fills a lying bar', async () => {

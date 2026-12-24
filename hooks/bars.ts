@@ -60,18 +60,20 @@ export function stackedBar(percent: number): Part[] {
   return [height === 0 ? { text: '▁', color: FREE } : { text: HEIGHTS[height]!, color: toneOf(percent) }]
 }
 
-/**
- * Draw a lying bar in one of the two rows of a card, which leaves an eighth of its row free
- *
- * The free line goes toward the bar of the other row, or to the edge of the card when the bar is alone
- */
-export function cardBar(percent: number, length: number, row: 'upper' | 'lower', isAlone: boolean, card: string): Part[] {
-  const isFreeBelow = (row === 'upper') !== isAlone
-  return bar(percent, length, CARD_FREE).map(({ text, color }) =>
-    isFreeBelow
-      ? { text: '▁'.repeat(text.length), color: card, backgroundColor: color }
-      : { text: '▇'.repeat(text.length), color },
-  )
+/** The cells of a lying bar in a card, each one ten percent */
+export const CARD_BAR_LENGTH = 10
+
+const EIGHTHS = ' ▏▎▍▌▋▊▉'
+
+/** Draw a lying bar in a card with its cells in use, the one that fills up from left to right and the free ones, all of them as tall as the row */
+export function cardBar(percent: number): Part[] {
+  const [whole, rest] = [Math.floor(wholeOf(percent) / CARD_BAR_LENGTH), wholeOf(percent) % CARD_BAR_LENGTH]
+  const [color, filling] = [toneOf(percent), rest > 0 ? 1 : 0]
+  return [
+    { text: '█'.repeat(whole), color },
+    { text: EIGHTHS[Math.round((rest / 10) * 8)]!.repeat(filling), color, backgroundColor: CARD_FREE },
+    { text: '█'.repeat(CARD_BAR_LENGTH - whole - filling), color: CARD_FREE },
+  ]
 }
 
 /** Tell if an upright bar in a card has no height, which happens up to 8% */
