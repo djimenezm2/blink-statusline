@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/djimenezm2/blink-statusline/compare/v1.9.1...v1.10.0) (2026-12-24)
+
+
+### Features
+
+* show how full each bar is with tones of its color ([#35](https://github.com/djimenezm2/blink-statusline/issues/35)) ([2584ebe](https://github.com/djimenezm2/blink-statusline/commit/2584ebe8600ccb4814ba7e9184b230fd47499b7d))
+
 ## [1.9.1](https://github.com/djimenezm2/blink-statusline/compare/v1.9.0...v1.9.1) (2026-12-23)
 
 
