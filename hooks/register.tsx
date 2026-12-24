@@ -4,7 +4,7 @@ import type { ElementConstructor, EngineInterface, Register, TextProps } from 'c
 import { fitCards, withCompanion } from './cards'
 import { companion } from './companion'
 import type { Pose } from './companion'
-import { folderStrip } from './folder'
+import { folderRow, folderStrip } from './folder'
 import { figureRow, hasDivider, ROWS, textRow, WIDTH } from './greeting'
 import { layout } from './layout'
 import { createCompanion, createFollower, createGreeter } from './motion'
@@ -84,10 +84,14 @@ function wake($: EngineInterface, mover: ReturnType<typeof createCompanion>, lif
 /** Tell whether the greeting is on screen, which needs more room than the figures */
 const hasGreeting = (frame: Frame, columns: number, maxRows: number) => frame !== null && maxRows >= ROWS && columns >= WIDTH
 
-/** Place the figures in the style of the person, or in the original one where the cards do not fit */
-function figuresIn(view: View, columns: number, maxRows: number): { rows: Part[][]; hasCompanion: boolean } {
+/** What is on screen, where the folder is a row below the cards or absent when it goes over the prompt */
+type Shown = { rows: Part[][]; hasCompanion: boolean; folder?: Part[] }
+
+/** Place the figures in the style of the person, or in the original one where the cards do not fit, with the folder below the cards where there is a row for it */
+function figuresIn(view: View, columns: number, maxRows: number): Shown {
   const cards = view.style === 'cards' ? fitCards(view, columns, maxRows) : undefined
-  return cards ?? { rows: layout(view, columns - 2 * MARGIN, maxRows), hasCompanion: false }
+  if (!cards) return { rows: layout(view, columns - 2 * MARGIN, maxRows), hasCompanion: false }
+  return maxRows > cards.rows.length ? { ...cards, folder: folderRow(view, columns) } : cards
 }
 
 /** Draw the parts of a row */
@@ -104,8 +108,8 @@ export const register: Register = on => {
   const mover = createCompanion()
   const life: Life = { pose: 'rests', status: 'idle', isDrawn: false, isStill: false }
   let version = ''
-  /** Whether Claude Code already draws the status line, which it does not in a very low window */
-  let isDrawn = false
+  /** Whether the figures are on screen without the folder, which then goes over the prompt */
+  let isFolderOver = false
   let reader: Awaited<ReturnType<typeof createReader>> | undefined
 
   on('session.start', async ($, e, next) => {
@@ -233,10 +237,10 @@ export const register: Register = on => {
     return { text: 'Hello!' }
   })
 
-  // The folder goes at the right of the band over the prompt, which Claude Code moves together with the prompt
+  // The folder that is not below the cards goes at the right of the band over the prompt, which Claude Code moves together with the prompt
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const view = await read($, figures)
-    if (!view || !isDrawn || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+    if (!view || !isFolderOver || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     const { bodyColumns } = e.props
     return <Box key="folder" width={bodyColumns} justifyContent="flex-end">{draw(folderStrip(view, bodyColumns), Text)}</Box>
@@ -249,9 +253,9 @@ export const register: Register = on => {
     const view = await read($, figures)
 
     const { pose, frame: step, move: way, text: said, act } = await read($, companionOnScreen)
-    isDrawn = true
     // Nothing is drawn until the first figures are known
-    const shown = view ? figuresIn(view, columns, maxRows) : { rows: [], hasCompanion: false }
+    const shown: Shown = view ? figuresIn(view, columns, maxRows) : { rows: [], hasCompanion: false }
+    isFolderOver = view !== null && !shown.folder
     life.isDrawn = shown.hasCompanion && !hasGreeting(frame, columns, maxRows)
 
     let rows: Part[][]
@@ -264,7 +268,7 @@ export const register: Register = on => {
         ...textRow(frame, row, version),
       ])
     } else {
-      rows = withCompanion(shown, companion(pose, step, way, said, act))
+      rows = [...withCompanion(shown, companion(pose, step, way, said, act)), ...(shown.folder ? [shown.folder] : [])]
     }
     return <Box flexDirection="column">{rows.map(row => <Box>{draw(row, Text)}</Box>)}</Box>
   })
