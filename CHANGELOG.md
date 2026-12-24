@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.1](https://github.com/djimenezm2/blink-statusline/compare/v1.11.0...v1.11.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep the status line in four rows ([#43](https://github.com/djimenezm2/blink-statusline/issues/43)) ([5d54558](https://github.com/djimenezm2/blink-statusline/commit/5d54558b43c4cb6fe4116b315dc599f946853edd))
+
 ## [1.11.0](https://github.com/djimenezm2/blink-statusline/compare/v1.10.1...v1.11.0) (2026-12-24)
 
 
