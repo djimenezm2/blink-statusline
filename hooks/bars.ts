@@ -74,10 +74,12 @@ export function cardBar(percent: number, length: number, row: 'upper' | 'lower',
   )
 }
 
+/** Tell if an upright bar in a card has no height, which happens up to 8% */
+export const isFlat = (percent: number) => stepsInUse(percent, 6) === 0
+
 /** Draw an upright bar in a card, which leaves a gap to the bar on the row above and is a gray line when it has no height */
 export function lowBar(percent: number): Part[] {
-  const height = stepsInUse(percent, 6)
-  return [height === 0 ? { text: '▁', color: CARD_FREE } : { text: HEIGHTS[height]!, color: toneOf(percent) }]
+  return [isFlat(percent) ? { text: '▁', color: CARD_FREE } : { text: HEIGHTS[stepsInUse(percent, 6)]!, color: toneOf(percent) }]
 }
 
 /** How many readings a chart shows */

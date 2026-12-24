@@ -1,7 +1,7 @@
-import { cardBar, CHART_LENGTH, chart, lowBar, percentText, tipOf, toneOf } from './bars'
+import { cardBar, CHART_LENGTH, chart, isFlat, lowBar, percentText, tipOf, toneOf } from './bars'
 import { COMPANION_WIDTH } from './companion'
 import { limitTextWidth, shortTime } from './layout'
-import { ACCENT, CARD, cutEnd, label, onCard, plain, strong, widthOf } from './parts'
+import { ACCENT, CARD, cutEnd, label, LETTERS, onCard, plain, strong, widthOf } from './parts'
 import type { Part } from './parts'
 import type { Sky, View } from '../types'
 
@@ -27,6 +27,12 @@ const NAMES_GAP = 2
 /** How many rows the cards take, two of figures between two of padding */
 const CARD_ROWS = 4
 
+/** Give the color of the number of a lying bar, the one of its last cell in use or the one of the letters when there is none */
+const lyingColor = (percent: number) => (Math.round(percent) <= 0 ? LETTERS : tipOf(percent, BAR_LENGTH))
+
+/** Give the color of the number of an upright bar, the one of the bar or the one of the letters when it has no height */
+const uprightColor = (percent: number) => (isFlat(percent) ? LETTERS : toneOf(percent))
+
 const space = (columns: number): Part => plain(' '.repeat(Math.max(0, columns)))
 
 /** Paint two rows as a card as wide as its widest one, with half a row of padding above and below */
@@ -50,7 +56,7 @@ function spread(left: Card, right: [Part, Part]): Card {
 /** Write the model over the context, with how long the session is open and what it cost at the right */
 function modelRows({ model, effort, isFast, seconds, cost, percents: { context } }: View): Card {
   const name = [{ text: model, color: ACCENT, isBold: true }, ...(effort ? [{ text: ` ${effort}`, color: EFFORT }] : []), ...(isFast ? [{ text: ' fast', color: FAST }] : [])]
-  const used = context === undefined ? [label('—')] : [...cardBar(context, BAR_LENGTH, 'lower', true, CARD), plain(' '), ...percentText(context, tipOf(context, BAR_LENGTH))]
+  const used = context === undefined ? [label('—')] : [...cardBar(context, BAR_LENGTH, 'lower', true, CARD), plain(' '), ...percentText(context, lyingColor(context))]
   const time = seconds < 60 ? `${seconds}s` : shortTime(seconds)
   return spread([[...name, plain(' ')], [label('ctx '), ...used]], [label(`${time} up`), label(`$${cost.toFixed(2)}`)])
 }
@@ -60,7 +66,7 @@ function limitRows({ percents, resets }: View): Card | undefined {
   const known = LIMITS.filter(([, key]) => percents[key] !== undefined)
   const rows = known.map(([name, key], i) => {
     const drawn = cardBar(percents[key]!, BAR_LENGTH, i === 0 ? 'upper' : 'lower', known.length === 1, CARD)
-    return [label(`${name} `), ...drawn, plain(' '), ...percentText(percents[key]!, tipOf(percents[key]!, BAR_LENGTH), Math.max(LIMIT_WIDTH, limitTextWidth(percents)))]
+    return [label(`${name} `), ...drawn, plain(' '), ...percentText(percents[key]!, lyingColor(percents[key]!), Math.max(LIMIT_WIDTH, limitTextWidth(percents)))]
   })
   const lefts = known.map(([, key]) => resets[key]).map(left => (left === undefined ? '' : shortTime(left)))
   const [first, second] = rows
@@ -74,8 +80,8 @@ function machineRows({ percents, history }: View, chartLength: number): Card | u
   const rows = ([['cpu', 'swap'], ['ram', 'disk']] as const).map(([moving, still]) => {
     const [first, second] = [percents[moving], percents[still]]
     return [
-      ...(first === undefined ? [] : [label(`${moving} `), ...chart(history?.[moving] ?? [], chartLength), plain(' '), ...percentText(first, toneOf(first))]),
-      ...(second === undefined ? [] : [label(` ${still} `), ...lowBar(second), plain(' '), ...percentText(second, toneOf(second))]),
+      ...(first === undefined ? [] : [label(`${moving} `), ...chart(history?.[moving] ?? [], chartLength), plain(' '), ...percentText(first, uprightColor(first))]),
+      ...(second === undefined ? [] : [label(` ${still} `), ...lowBar(second), plain(' '), ...percentText(second, uprightColor(second))]),
     ]
   }) as Card
   return rows.some(row => row.length > 0) ? rows : undefined
