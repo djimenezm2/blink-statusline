@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.11.0](https://github.com/djimenezm2/blink-statusline/compare/v1.10.1...v1.11.0) (2026-12-24)
+
+
+### Features
+
+* fill the lying bars of the cards little by little ([#39](https://github.com/djimenezm2/blink-statusline/issues/39)) ([f69166c](https://github.com/djimenezm2/blink-statusline/commit/f69166c7bdaff4a8520f17c04d745a3e1effce4e))
+* give Blink a hundred more words ([#41](https://github.com/djimenezm2/blink-statusline/issues/41)) ([dd68573](https://github.com/djimenezm2/blink-statusline/commit/dd685736790baa961f4af00a677f907521fecb93))
+* put the folder below the cards ([#42](https://github.com/djimenezm2/blink-statusline/issues/42)) ([7097f1d](https://github.com/djimenezm2/blink-statusline/commit/7097f1dc1f72696d6a2dffbc2d94be66a44e28ce))
+
 ## [1.10.1](https://github.com/djimenezm2/blink-statusline/compare/v1.10.0...v1.10.1) (2026-12-24)
 
 
