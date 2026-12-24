@@ -59,7 +59,22 @@ test('every number has the color of the end of its bar', async () => {
   const row = cards({ ...VIEW, percents: figures }, 160, 5, PET)!.flat()
   const colorOf = (figure: string) => row.find(part => part.text === figure)!.color
   expect(['65%', '69%', '90%'].map(colorOf)).toEqual(['#afd7af', '#7fd77f', '#ff4c4c'])
-  expect(['95%', '35%', '71%', '4%'].map(colorOf)).toEqual(['#ff7f7f', '#7fd77f', '#ffd7af', '#afd7af'])
+  expect(['95%', '35%', '71%', '4%'].map(colorOf)).toEqual(['#ff7f7f', '#7fd77f', '#ffd7af', '#b2b2b2'])
+})
+
+test('a number is as gray as the letters while its bar has nothing in use', async () => {
+  const colorsAt = (percent: number) => {
+    const row = cards({ ...VIEW, percents: { context: percent, fiveHour: percent, sevenDay: percent, cpu: percent, ram: percent, swap: percent, disk: percent } }, 160, 5, PET)!.flat()
+    return row.filter(part => part.text === `${percent}%`).map(part => part.color)
+  }
+  const [gray, green] = ['#b2b2b2', '#afd7af']
+  expect(colorsAt(0)).toEqual(Array(7).fill(gray))
+  for (const percent of [1, 8]) {
+    const colors = colorsAt(percent)
+    expect(colors.filter(color => color === gray).length).toBe(4)
+    expect(colors.filter(color => color !== gray).length).toBe(3)
+  }
+  expect(colorsAt(9).slice(1, 3)).toEqual([green, green])
 })
 
 test('no card moves while the plan limits change, until one is used up', async () => {
