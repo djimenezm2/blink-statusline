@@ -115,9 +115,12 @@ async function onScreen($: Parameters<TestBody>[0], on: Parameters<TestBody>[1],
     const { Text } = engine.ui.resolve(e)
     return <Text>nothing</Text>
   })
-  const draw = async () => {
-    const ui = await $.ui.mount({ ...SURFACE, component: 'StatusLine', requestId: 'line', props: { ...LINE, columns: 150 } } as never)
+  /** Draw the status line and tell whether the folder is in it */
+  const draw = async (maxRows = LINE.maxRows) => {
+    const ui = await $.ui.mount({ ...SURFACE, component: 'StatusLine', requestId: 'line', props: { ...LINE, maxRows, columns: 150 } } as never)
+    const folder = await ui.find({ text: /^~\/code$/ })
     await ui.unmount()
+    return folder !== undefined
   }
   /** Give the place of the folder in the band over the prompt, or undefined when the band is left to the engine */
   const folderPlace = async (props: object = {}) => {
@@ -129,15 +132,24 @@ async function onScreen($: Parameters<TestBody>[0], on: Parameters<TestBody>[1],
   return { draw, folderPlace }
 }
 
-for (const style of ['cards', 'original'] as const)
-  test(`the folder goes at the right of the band over the prompt in the style ${style}, once the figures are drawn`, async ($, on) => {
+for (const [style, maxRows] of [['original', 5], ['cards', 4]] as const)
+  test(`the folder goes at the right of the band over the prompt in the style ${style} with ${maxRows} rows, once the figures are drawn`, async ($, on) => {
     const { draw, folderPlace } = await onScreen($, on, { ...VIEW, style })
     expect(await folderPlace()).toBe(undefined)
-    await draw()
+    expect(await draw(maxRows)).toBe(false)
     const place = await folderPlace()
     expect([place?.justifyContent, place?.width]).toEqual(['flex-end', BAND.bodyColumns])
     expect(await folderPlace({ hasSurvey: true })).toBe(undefined)
   })
+
+test('the folder goes below the cards where there is a row for it, and then the band over the prompt is left to the engine', async ($, on) => {
+  const { draw, folderPlace } = await onScreen($, on, VIEW)
+  expect(await draw(5)).toBe(true)
+  expect(await folderPlace()).toBe(undefined)
+  // It goes back over the prompt when a notice takes that row
+  expect(await draw(4)).toBe(false)
+  expect(await folderPlace()).not.toBe(undefined)
+})
 
 test('the names over the cards reach the right edge of the status line', async ($, on) => {
   const view = { ...VIEW, session: 'Payments migration', computer: 'office-desktop' }
