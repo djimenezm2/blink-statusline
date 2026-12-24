@@ -41,7 +41,7 @@ function barCell(icon: string, label: string, percent: number | undefined, lengt
 }
 
 /** Give the width of the longest percentage of the plan limits, so both are aligned without a wide space after them */
-export const limitTextWidth = ({ fiveHour, sevenDay }: View['percents']) =>
+const limitTextWidth = ({ fiveHour, sevenDay }: View['percents']) =>
   Math.max(...[fiveHour, sevenDay].map(percent => (percent === undefined ? 0 : `${Math.round(percent)}%`.length)))
 
 function limitCells({ percents, resets }: View, length: number): Cell[] {

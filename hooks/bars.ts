@@ -36,7 +36,7 @@ const stepsInUse = (percent: number, steps: number) => Math.round((wholeOf(perce
  *
  * The cell that is filling up is light in its first half and middle in the second, and only 100% fills the whole bar
  */
-export function bar(percent: number, length: number, free = FREE): [Part, Part, Part] {
+export function bar(percent: number, length: number): [Part, Part, Part] {
   const [light, middle, full] = levelOf(percent).tones
   const used = wholeOf(percent) * length
   const [whole, rest] = [Math.floor(used / 100), used % 100]
@@ -44,7 +44,7 @@ export function bar(percent: number, length: number, free = FREE): [Part, Part, 
   return [
     { text: '▆'.repeat(whole), color: full },
     { text: '▆'.repeat(filling), color: rest <= 50 ? light : middle },
-    { text: '▆'.repeat(length - whole - filling), color: free },
+    { text: '▆'.repeat(length - whole - filling), color: FREE },
   ]
 }
 
@@ -60,18 +60,25 @@ export function stackedBar(percent: number): Part[] {
   return [height === 0 ? { text: '▁', color: FREE } : { text: HEIGHTS[height]!, color: toneOf(percent) }]
 }
 
+/** The cells of a lying bar in a card, each one ten percent */
+export const CARD_BAR_LENGTH = 10
+
+const EIGHTHS = ' ▏▎▍▌▋▊▉'
+
 /**
- * Draw a lying bar in one of the two rows of a card, which leaves an eighth of its row free
+ * Draw a lying bar in a card as its cells in use, the one that is filling up from left to right and the free ones
  *
- * The free line goes toward the bar of the other row, or to the edge of the card when the bar is alone
+ * Every cell is as tall as its row, so two of these bars one over the other would touch
  */
-export function cardBar(percent: number, length: number, row: 'upper' | 'lower', isAlone: boolean, card: string): Part[] {
-  const isFreeBelow = (row === 'upper') !== isAlone
-  return bar(percent, length, CARD_FREE).map(({ text, color }) =>
-    isFreeBelow
-      ? { text: '▁'.repeat(text.length), color: card, backgroundColor: color }
-      : { text: '▇'.repeat(text.length), color },
-  )
+export function cardBar(percent: number): Part[] {
+  const used = wholeOf(percent) * CARD_BAR_LENGTH
+  const [whole, rest] = [Math.floor(used / 100), used % 100]
+  const [color, filling] = [toneOf(percent), rest > 0 ? 1 : 0]
+  return [
+    { text: '█'.repeat(whole), color },
+    { text: EIGHTHS[Math.round((rest * 8) / 100)]!.repeat(filling), color, backgroundColor: CARD_FREE },
+    { text: '█'.repeat(CARD_BAR_LENGTH - whole - filling), color: CARD_FREE },
+  ]
 }
 
 /** Tell if an upright bar in a card has no height, which happens up to 8% */

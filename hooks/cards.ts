@@ -1,6 +1,6 @@
-import { cardBar, CHART_LENGTH, chart, isFlat, lowBar, percentText, tipOf, toneOf } from './bars'
+import { CARD_BAR_LENGTH, cardBar, CHART_LENGTH, chart, isFlat, lowBar, percentText, toneOf } from './bars'
 import { COMPANION_WIDTH } from './companion'
-import { limitTextWidth, shortTime } from './layout'
+import { shortTime } from './layout'
 import { ACCENT, CARD, cutEnd, label, LETTERS, onCard, plain, strong, widthOf } from './parts'
 import type { Part } from './parts'
 import type { Sky, View } from '../types'
@@ -8,16 +8,16 @@ import type { Sky, View } from '../types'
 /** A block of color with two rows of figures */
 type Card = [Part[], Part[]]
 
-/** The cells of every lying bar, each one ten percent */
-const BAR_LENGTH = 10
 const SHORT_CHART_LENGTH = 10
 const EFFORT = '#4cd7d7'
 const FAST = '#ffd77f'
 const LIMITS = [['5h', 'fiveHour'], ['7d', 'sevenDay']] as const
 
-/** The columns kept for a plan limit and for its time left, so the next card stays in its place until a limit reaches 100% */
+/** The columns kept for the number of a plan limit, so the next card stays in its place until the last limit reaches 100% */
 const LIMIT_WIDTH = '99%'.length
-const RESET_WIDTH = '23h59m'.length
+
+/** The columns of a plan limit with another one at its right, which leave two spaces after its number and one after 100% */
+const LIMIT_COLUMNS = '5h '.length + CARD_BAR_LENGTH + ' 99%  '.length
 
 /** The columns the names of the session and the computer keep when they are cut, and the ones between them and the cards */
 const SHORTEST_SESSION = 6
@@ -27,8 +27,8 @@ const NAMES_GAP = 2
 /** How many rows the cards take, two of figures between two of padding */
 const CARD_ROWS = 4
 
-/** Give the color of the number of a lying bar, the one of its last cell in use or the one of the letters when there is none */
-const lyingColor = (percent: number) => (Math.round(percent) <= 0 ? LETTERS : tipOf(percent, BAR_LENGTH))
+/** Give the color of the number of a lying bar, the one of the bar or the one of the letters when nothing is in use */
+const lyingColor = (percent: number) => (Math.round(percent) <= 0 ? LETTERS : toneOf(percent))
 
 /** Give the color of the number of an upright bar, the one of the bar or the one of the letters when it has no height */
 const uprightColor = (percent: number) => (isFlat(percent) ? LETTERS : toneOf(percent))
@@ -56,23 +56,24 @@ function spread(left: Card, right: [Part, Part]): Card {
 /** Write the model over the context, with how long the session is open and what it cost at the right */
 function modelRows({ model, effort, isFast, seconds, cost, percents: { context } }: View): Card {
   const name = [{ text: model, color: ACCENT, isBold: true }, ...(effort ? [{ text: ` ${effort}`, color: EFFORT }] : []), ...(isFast ? [{ text: ' fast', color: FAST }] : [])]
-  const used = context === undefined ? [label('—')] : [...cardBar(context, BAR_LENGTH, 'lower', true, CARD), plain(' '), ...percentText(context, lyingColor(context))]
+  const used = context === undefined ? [label('—')] : [...cardBar(context), plain(' '), ...percentText(context, lyingColor(context))]
   const time = seconds < 60 ? `${seconds}s` : shortTime(seconds)
   return spread([[...name, plain(' ')], [label('ctx '), ...used]], [label(`${time} up`), label(`$${cost.toFixed(2)}`)])
 }
 
-/** Write both plan limits, or the only one with its reset below, or undefined when Claude Code sends none */
+/** Write each plan limit over its time left, which goes in the middle of its bar, or undefined when Claude Code sends none */
 function limitRows({ percents, resets }: View): Card | undefined {
   const known = LIMITS.filter(([, key]) => percents[key] !== undefined)
-  const rows = known.map(([name, key], i) => {
-    const drawn = cardBar(percents[key]!, BAR_LENGTH, i === 0 ? 'upper' : 'lower', known.length === 1, CARD)
-    return [label(`${name} `), ...drawn, plain(' '), ...percentText(percents[key]!, lyingColor(percents[key]!), Math.max(LIMIT_WIDTH, limitTextWidth(percents)))]
+  if (known.length === 0) return undefined
+  const columns = known.map(([name, key], i): Card => {
+    const [percent, seconds] = [percents[key]!, resets[key]]
+    const used = [label(`${name} `), ...cardBar(percent), plain(' '), ...percentText(percent, lyingColor(percent), LIMIT_WIDTH)]
+    const left = seconds === undefined ? '' : `↻ ${shortTime(seconds)}`
+    const reset = [space(name.length + 1 + Math.floor((CARD_BAR_LENGTH - left.length) / 2)), label(left)]
+    const width = i < known.length - 1 ? LIMIT_COLUMNS : widthOf(used)
+    return [[...used, space(width - widthOf(used))], [...reset, space(width - widthOf(reset))]]
   })
-  const lefts = known.map(([, key]) => resets[key]).map(left => (left === undefined ? '' : shortTime(left)))
-  const [first, second] = rows
-  if (!first) return undefined
-  if (!second) return [first, lefts[0] ? [label(`resets in ${lefts[0]}`)] : []]
-  return rows.map((row, i) => (lefts[i] ? [...row, label(` ↻ ${lefts[i]!.padEnd(RESET_WIDTH)}`)] : row)) as Card
+  return [columns.flatMap(([used]) => used), columns.flatMap(([, reset]) => reset)]
 }
 
 /** Write the processor over the memory and the swap over the disk, or undefined while none is known */
