@@ -26,7 +26,7 @@ test('the names of the session and the computer end at the right edge, over the 
   }
   expect(top({ ...VIEW, session: undefined }, 160)).toMatch(/▄ +office-desktop$/)
   expect(top({ ...VIEW, computer: undefined }, 160)).toMatch(/▄ +Payments migration$/)
-  expect(top({ ...VIEW, session: undefined, computer: undefined }, 160)).toMatch(/^[▄ ]+▄$/)
+  expect(top({ ...VIEW, session: undefined, computer: undefined }, 160)).toMatch(/^[▄ ]+$/)
 })
 
 test('a narrower terminal cuts the session, then the computer, then the charts, and hides Blink before the names', async () => {

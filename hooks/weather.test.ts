@@ -52,32 +52,30 @@ function service(answer: (url: string) => unknown) {
 const weatherOf = (degrees: number, code = 0, isDay = 1) => ({ current: { temperature_2m: degrees, weather_code: code, is_day: isDay } })
 const MINUTE = 60_000
 
-test('the end of each row at the right has the names, the time with the weather, and the city', async () => {
+test('the end of each row at the right has the names, then the time with the weather and the city, and at the bottom the folder', async () => {
   const ends = (view: View, width = 170) => {
     const { rows, hasCompanion } = fitCards(view, width, 4)!
     expect(rows.map(row => widthOf(row) + (hasCompanion ? COMPANION_WIDTH + 1 : 0))).toEqual(Array(4).fill(width))
-    return rows.slice(0, 3).map(row => text(row).split(/ {2,}/).at(-1))
+    return rows.map(row => text(row).split(/ {2,}/).at(-1))
   }
-  expect(ends(VIEW)).toEqual(['Payments │ office-desktop', '◷ 14:32 · ☼ 19°', 'Lima, Peru'])
-  expect(ends({ ...VIEW, hasFontIcons: true })[1]).toBe('\u{f0150} 14:32 · \u{f0599} 19°')
-  expect(ends({ ...VIEW, weather: undefined })[1]).toBe('◷ 14:32')
-  expect(ends({ ...VIEW, weather: undefined, place: undefined })).toEqual(['Payments │ office-desktop', '◷ 14:32', 'Set your city with /blink weather here'])
-  expect(ends({ ...VIEW, weather: undefined, place: undefined, isRemote: true })[2]).toBe('Set your city with /blink weather <city>')
-  const isOff = ends({ ...VIEW, weather: undefined, place: 'off' })
-  expect([isOff[1], isOff[2]!.trim()]).toEqual(['◷ 14:32', ''])
+  expect(ends(VIEW)).toEqual(['Payments │ office-desktop', '◷ 14:32 · ☼ 19° · Lima, Peru', '', '~/dev/my-app │ not in a git repo'])
+  expect(ends({ ...VIEW, hasFontIcons: true })[1]).toBe('\u{f0150} 14:32 · \u{f0599} 19° · Lima, Peru')
+  expect(ends({ ...VIEW, weather: undefined })[1]).toBe('◷ 14:32 · Lima, Peru')
+  expect(ends({ ...VIEW, weather: undefined, place: undefined }, 180)[1]).toBe('◷ 14:32 · Set your city with /blink weather here')
+  expect(ends({ ...VIEW, weather: undefined, place: undefined, isRemote: true }, 180)[1]).toBe('◷ 14:32 · Set your city with /blink weather <city>')
+  expect(ends({ ...VIEW, weather: undefined, place: 'off' })[1]).toBe('◷ 14:32')
 })
 
-test('with less room the country goes first, and nothing goes over the edge', async () => {
+test('with less room the country goes first, then the city and then the weather, and nothing goes over the edge', async () => {
   const seen: string[] = []
   for (let width = 170; width >= 88; width -= 1) {
     const fit = fitCards({ ...VIEW, session: undefined, computer: undefined }, width, 4)
     if (!fit) continue
     expect(fit.rows.every(row => widthOf(row) + (fit.hasCompanion ? COMPANION_WIDTH + 1 : 0) <= width)).toBe(true)
-    const [clock, city] = [1, 2].map(row => text(fit.rows[row]!))
-    const said = [/19°$/.test(clock!) ? 'weather' : /14:32$/.test(clock!) ? 'time' : '', /Peru$/.test(city!) ? 'country' : /Lima$/.test(city!) ? 'city' : ''].join(' ')
+    const said = /◷.*$/.exec(text(fit.rows[1]!))?.[0] ?? ''
     if (!seen.includes(said)) seen.push(said)
   }
-  expect(seen).toEqual(['weather country', 'time country', 'time city', ' city', ' '])
+  expect(seen).toEqual(['◷ 14:32 · ☼ 19° · Lima, Peru', '◷ 14:32 · ☼ 19° · Lima', '◷ 14:32 · ☼ 19°', '◷ 14:32', ''])
 })
 
 test('an icon of the Nerd Fonts counts as one column', async () => {

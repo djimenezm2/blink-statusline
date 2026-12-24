@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
-import { folderRow, folderStrip } from './folder'
+import { fitCards } from './cards'
+import { COMPANION_WIDTH } from './companion'
+import { folderStrip } from './folder'
 import { widthOf } from './parts'
 import type { Part } from './parts'
 import type { View } from '../types'
@@ -19,14 +21,19 @@ test('the folder is whole over the prompt, and is cut only when the terminal is 
   expect(text(folderStrip({ ...VIEW, branch: undefined }, 150))).toBe(' ~/dev/my-app ')
 })
 
-test('the folder below the cards ends at the right edge without a color behind, and is cut the same way', async () => {
+test('the folder ends at the right edge of the last row of the cards without a color behind, and says so when it does not fit', async () => {
   const long = { ...VIEW, path: '~/dev/my-app/worktrees/fix-login-screen/src/components/forms/address' }
-  for (const view of [VIEW, long, { ...VIEW, branch: null }])
-    for (const width of [60, 105, 208]) {
-      const row = folderRow(view, width)
-      expect(widthOf(row)).toBe(width)
-      expect(text(row)).toMatch(/\S$/)
-      expect(row.every(part => part.backgroundColor === undefined)).toBe(true)
-    }
-  expect(text(folderRow(VIEW, 60)).trim()).toBe('~/dev/my-app │ main +2 ~5 ?1')
+  const last = (view: View, width: number) => {
+    const { rows, hasCompanion, hasFolder } = fitCards({ ...view, percents: { context: 31, sevenDay: 88 } }, width, 4)!
+    const folder = text(rows[3]!).replace(/^[▀ ]+/, '')
+    expect(hasFolder).toBe(folder !== '')
+    if (hasFolder) expect(widthOf(rows[3]!) + (hasCompanion ? COMPANION_WIDTH + 1 : 0)).toBe(width)
+    expect(rows[3]!.every(part => part.backgroundColor === undefined)).toBe(true)
+    return folder
+  }
+  expect(last(VIEW, 160)).toBe('~/dev/my-app │ main +2 ~5 ?1')
+  expect(last({ ...VIEW, branch: null }, 160)).toBe('~/dev/my-app │ not in a git repo')
+  expect(last(long, 160)).toBe(`${long.path} │ main +2 ~5 ?1`)
+  expect(last(long, 130)).toMatch(/^….+\/address │ main \+2 ~5 \?1$/)
+  expect(last(VIEW, 80)).toBe('')
 })
