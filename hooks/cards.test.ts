@@ -47,6 +47,44 @@ test('every figure is in the cards', async () => {
     expect(all).toContain(figure)
 })
 
+const with7d = (sevenDay: number, more: Partial<View> = {}) => ({ ...VIEW, percents: { ...VIEW.percents, fiveHour: sevenDay, sevenDay }, ...more })
+
+test('every lying bar has ten cells, with both plan limits or with one', async () => {
+  for (const [view, names] of [[VIEW, ['ctx', '5h', '7d']], [{ ...VIEW, percents: ONE_LIMIT }, ['ctx', '7d']]] as const)
+    for (const name of names) expect(drawn(view).join('\n')).toMatch(new RegExp(`${name} [▁▇]{10} \\d`))
+})
+
+test('every number has the color of the end of its bar', async () => {
+  const figures = { context: 65, fiveHour: 69, sevenDay: 90, cpu: 95, ram: 35, swap: 71, disk: 4 }
+  const row = cards({ ...VIEW, percents: figures }, 160, 5, PET)!.flat()
+  const colorOf = (figure: string) => row.find(part => part.text === figure)!.color
+  expect(['65%', '69%', '90%'].map(colorOf)).toEqual(['#afd7af', '#7fd77f', '#ff4c4c'])
+  expect(['95%', '35%', '71%', '4%'].map(colorOf)).toEqual(['#ff7f7f', '#7fd77f', '#ffd7af', '#afd7af'])
+})
+
+test('no card moves while the plan limits change, until one is used up', async () => {
+  const place = (view: View) => drawn(view)[1]!.indexOf('cpu')
+  const resets = [540, 7260, 7140, 51780, 86340, 388800].map(left => ({ fiveHour: 540, sevenDay: left }))
+  const places = [0, 9, 10, 99].flatMap(percent => resets.map(reset => place(with7d(percent, { resets: reset }))))
+  expect(new Set(places).size).toBe(1)
+  expect(place(with7d(100))).toBe(places[0]! + 1)
+})
+
+test('the effort and the fast mode have a color of their own', async () => {
+  const row = cards({ ...VIEW, effort: 'high', isFast: true }, 160, 5, PET)!.flat()
+  expect(row.find(part => part.text === ' high')!.color).toBe('#4cd7d7')
+  expect(row.find(part => part.text === ' fast')!.color).toBe('#ffd77f')
+})
+
+test('the gray letters can be read over the card', async () => {
+  const light = (color: string) => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255).map(part => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05
+  }
+  const { color, backgroundColor } = cards(VIEW, 160, 5, PET)!.flat().find(part => part.text === 'ctx ')!
+  expect(light(color!) / light(backgroundColor!) >= 4.5).toBe(true)
+})
+
 test('a narrower terminal gets shorter charts first and then no companion', async () => {
   const whole = widthOf(cards(VIEW, 160, 5, PET)![0]!)
   const widths = [whole, whole - 1, whole - 6].map(width => widthOf(cards(VIEW, width, 5, PET)![0]!))
@@ -85,7 +123,7 @@ test('the bars of the plan limits leave a gap between them', async () => {
 
 test('a chart shows the last fifteen readings and keeps its width while the first ones arrive', async () => {
   expect(widthOf(chart([]))).toBe(15)
-  expect(text(chart([0, 50, 100]))).toBe(`${' '.repeat(13)}▃▆`)
+  expect(text(chart([0, 50, 100]))).toBe(`${' '.repeat(12)}▁▃▆`)
   expect(text(chart(Array.from({ length: 30 }, (_, i) => (i < 15 ? 100 : 50))))).toBe('▃'.repeat(15))
 })
 

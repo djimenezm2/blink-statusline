@@ -94,7 +94,7 @@ claude plugin update blink-statusline@claude-code-statusline
 | The row over the prompt | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
 | ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
 
-Colors are green under 70%, yellow from 70% and red from 90%. In the bars that lie down, a darker cell at the end is half a cell. In the original style the figures go in two rows. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
+Colors are green under 70%, yellow from 70% and red from 90%. Each color goes from a light tone to a full one as the next color gets nearer. In the bars that lie down, the last cell is lighter while it fills up, and only 100% fills the whole bar. Every number has the color of the end of its bar. In the original style the figures go in two rows. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
 The time left until a limit starts over is written as `<1m` in its last minute.
 
