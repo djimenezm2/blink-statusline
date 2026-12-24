@@ -205,17 +205,20 @@ test('the companion wakes up opening one eye, then both, and then its hat goes a
   expect(text(last[0]!).trim()).toBe('')
 })
 
-test('every text of the companion fits in its bubble, and no two poses say the same', async () => {
+test('no two texts of the companion say the same', async () => {
   const all = Object.values(TEXTS).flat()
   expect(new Set(all).size).toBe(all.length)
-  for (const pose of Object.keys(POSES) as Pose[])
+})
+
+for (const pose of Object.keys(POSES) as Pose[])
+  test(`every text of the companion fits in its bubble in the pose ${pose}`, async () => {
     for (const said of TEXTS[pose]) {
       const frames = Array.from({ length: POSES[pose].frames }, (_, frame) => companion(pose, frame, undefined, said))
       const steps = Array.from({ length: ARRIVALS[pose] }, (_, step) => companion(pose, step, 'arrives', said))
       expect([...frames, ...steps].every(rows => rows.every(row => widthOf(row) === COMPANION_WIDTH))).toBe(true)
       if (said !== '···') expect([...frames, ...steps].some(rows => rows.some(row => text(row).slice(8).trim() === said))).toBe(true)
     }
-})
+  })
 
 test('the companion says something for two seconds after it wakes up, and then keeps quiet', async () => {
   const saying = Array.from({ length: ARRIVALS.awake }, (_, step) => text(companion('awake', step, 'arrives', 'yawn')[1]!).slice(8).trim())

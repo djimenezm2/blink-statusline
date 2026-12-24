@@ -28,18 +28,27 @@ export const TEXTS: Record<Pose, string[]> = {
     'code', 'edit', 'make', 'type', 'hack', 'wire', 'tidy', 'mix', 'weld', 'glue', 'bolt', 'saw', 'knit', 'sew',
     'cook', 'bake', 'brew', 'stir', 'draw', 'plot', 'wrap', 'fold', 'snap', 'tune', 'spin', 'dig', 'lift', 'pack',
     'sand', 'mold', 'tap', 'pour',
+    'sort', 'scan', 'read', 'note', 'list', 'load', 'grab', 'dust', 'buff', 'oil', 'sift', 'chop', 'peel', 'fry',
+    'iron', 'comb', 'rake', 'sow', 'hoe', 'zip', 'pin', 'nail', 'pave', 'dye', 'etch', 'cast', 'hem', 'clip',
+    'mend', 'roll',
   ],
   thinks: [
     DOTS, 'hmm', 'umm', 'how?', 'why?', 'idea', 'plan', 'so…', 'what', 'who?', 'when', 'if…', 'and…', 'but…', 'or…',
     'wait', 'aha', 'ooh', 'eh…', 'hm?', 'well', 'then', 'also', 'once', 'mull', 'muse', '2+2', 'x=?', '?!', 'wow',
+    'er…', 'uhm', 'mm…', 'plus', 'less', 'like', 'such', 'calc', 'pi?', 'a+b', '1+1', 'n+1', 'same', 'else',
+    'both', 'ergo', 'thus', 'odd…', 'even', 'case', 'clue', 'sigh', 'whoa', 'gist', 'yet…',
   ],
   needsYou: [
     'hey!', 'psst', 'ready', 'look', 'ding', 'ahem', 'you!', 'hi!', 'yoo!', 'here', 'ping', 'tada', 'ring', 'oi!',
     'back', 'turn', 'go?', 'next', 'so?', 'boop', 'beep', 'pst!', 'come', 'see!', 'toc!', 'dong',
+    'yo!', 'done', 'bell', 'bzz!', 'honk', 'toot', 'clap', 'wave', 'poke', 'call', 'ahoy', 'hola', 'oye!', 'ciao',
+    'hiya', 'over', 'tick', 'tock', 'yay!', 'ey!', 'alo?', 'pop!',
   ],
   awake: [
     'yawn', 'up!', 'yes?', 'huh?', 'oh!', 'mmm', 'wha?', 'uh?', 'eh?', 'sup?', 'oop!', 'me?', 'oh?', 'okay', 'sure',
     'ah!', 'tea?', 'sun!', '5min', 'nap?',
+    'brr', 'hum…', 'mhm', 'boo', 'ooo', 'hop!', 'lala', 'doze', 'cool', 'nice', 'fine', 'neat', 'aaah', 'moon',
+    'rain', 'leaf', 'bird', 'bug?', 'sip', 'milk', 'calm', 'mood', 'stay',
   ],
   rests: [],
 }
