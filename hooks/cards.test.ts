@@ -38,6 +38,7 @@ test('the cards are four rows as wide as each other, or nothing where they do no
       expect(widthOf(rows[0]!) <= width).toBe(true)
     }
   expect(cards(VIEW, 60, 5, PET)).toBe(undefined)
+  expect(cards(VIEW, 105, 5, PET)?.length).toBe(4)
   expect(cards(VIEW, 160, 3, PET)).toBe(undefined)
 })
 

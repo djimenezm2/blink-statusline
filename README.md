@@ -10,7 +10,7 @@ A status line for Claude Code that shows the model, the context, the plan limits
                                                                       ~/code/my-app │ main +2 ~5 ?1
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▄▀▀▄   Opus 5.6 high   2h10m up   5h ██████▍░░░ 64%  7d ████████▎░ 82%   cpu ▃▄▄▅▄▃▄▄▅▄▄▃▄▄▄ 45%  swap ▁  8%
+  ▄▀▀▄   Opus 5.6 high     2h10m up   5h ██████▍░░░ 64%  7d ████████▎░ 82%   cpu ▃▄▄▅▄▃▄▄▅▄▄▃▄▄▄ 45%  swap ▁  8%
  ▀▀▀▀▀▀  ctx ███▋░░░░░░ 36%  $12.50       ↻ 2h43m            ↻ 4d15h         ram ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂ 24%  disk ▄ 48%
 ```
 
@@ -94,7 +94,7 @@ claude plugin update blink-statusline@claude-code-statusline
 | The row over the prompt | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
 | ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
 
-Colors are green under 70%, yellow from 70% and red from 90%. Each color goes from a light tone to a full one as the next color gets nearer. In the cards, the bars that lie down fill up little by little in one tone, and every number has the color of its bar, or gray while nothing of it is in use. In the original style, the last cell of those bars is lighter while it fills up, and its number has the color of that cell. Only 100% fills a whole bar. In the original style the figures go in two rows. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
+Colors are green under 70%, yellow from 70% and red from 90%. Each color goes from a light tone to a full one as the next color gets nearer. In the cards, the bars that lie down fill up little by little in one tone, and every number has the color of its bar, or gray while nothing of it is in use. In the original style the figures go in two rows, and the last cell of those bars is lighter while it fills up and gives its color to the number. Only 100% fills a whole lying bar. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
 The time left until a limit starts over is written as `<1m` in its last minute.
 
@@ -116,7 +116,7 @@ A choice counts for every session of the computer, also the ones already open. `
 
 The cards take four rows and the whole width of the terminal, with the name of the session and the one of the computer at the top right, such as `Payments │ office-desktop`. Below go the time and, once you choose a city, its weather in degrees Celsius. The clock and the weather have the icons of the Nerd Fonts when the computer has one of them installed, from version 3, and plain symbols when it does not. If you see empty boxes, your terminal uses another font, and `/blink icons simple` draws the symbols. Over SSH the fonts of your computer cannot be seen from the other one, so turn the icons on there with `/blink icons nerd`.
 
-In a narrower terminal the names are cut first, then the charts show ten seconds, then Blink leaves and then the names. Under about 95 columns the original style is drawn.
+In a narrower terminal the names are cut first, then the charts show ten seconds, then Blink leaves and then the names. Under about 105 columns the original style is drawn.
 
 In both styles the folder with its branch goes at the right over the prompt, and the row between them is where Claude Code writes its notices.
 
