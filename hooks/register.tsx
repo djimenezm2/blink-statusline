@@ -2,9 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { ElementConstructor, EngineInterface, Register, TextProps } from 'claude-code'
 
 import { fitCards, withCompanion } from './cards'
+import type { Cards } from './cards'
 import { companion } from './companion'
 import type { Pose } from './companion'
-import { folderRow, folderStrip } from './folder'
+import { folderStrip } from './folder'
 import { figureRow, hasDivider, ROWS, textRow, WIDTH } from './greeting'
 import { layout } from './layout'
 import { createCompanion, createFollower, createGreeter } from './motion'
@@ -84,14 +85,10 @@ function wake($: EngineInterface, mover: ReturnType<typeof createCompanion>, lif
 /** Tell whether the greeting is on screen, which needs more room than the figures */
 const hasGreeting = (frame: Frame, columns: number, maxRows: number) => frame !== null && maxRows >= ROWS && columns >= WIDTH
 
-/** What is on screen, where the folder is a row below the cards or absent when it goes over the prompt */
-type Shown = { rows: Part[][]; hasCompanion: boolean; folder?: Part[] }
-
-/** Place the figures in the style of the person, or in the original one where the cards do not fit, with the folder below the cards where there is a row for it */
-function figuresIn(view: View, columns: number, maxRows: number): Shown {
+/** Place the figures in the style of the person, or in the original one where the cards do not fit */
+function figuresIn(view: View, columns: number, maxRows: number): Cards {
   const cards = view.style === 'cards' ? fitCards(view, columns, maxRows) : undefined
-  if (!cards) return { rows: layout(view, columns - 2 * MARGIN, maxRows), hasCompanion: false }
-  return maxRows > cards.rows.length ? { ...cards, folder: folderRow(view, columns) } : cards
+  return cards ?? { rows: layout(view, columns - 2 * MARGIN, maxRows), hasCompanion: false, hasFolder: false }
 }
 
 /** Draw the parts of a row */
@@ -237,7 +234,7 @@ export const register: Register = on => {
     return { text: 'Hello!' }
   })
 
-  // The folder that is not below the cards goes at the right of the band over the prompt, which Claude Code moves together with the prompt
+  // The folder that is not beside the cards goes at the right of the band over the prompt, which Claude Code moves together with the prompt
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const view = await read($, figures)
     if (!view || !isFolderOver || e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
@@ -254,8 +251,8 @@ export const register: Register = on => {
 
     const { pose, frame: step, move: way, text: said, act } = await read($, companionOnScreen)
     // Nothing is drawn until the first figures are known
-    const shown: Shown = view ? figuresIn(view, columns, maxRows) : { rows: [], hasCompanion: false }
-    isFolderOver = view !== null && !shown.folder
+    const shown = view ? figuresIn(view, columns, maxRows) : { rows: [], hasCompanion: false, hasFolder: false }
+    isFolderOver = view !== null && !shown.hasFolder
     life.isDrawn = shown.hasCompanion && !hasGreeting(frame, columns, maxRows)
 
     let rows: Part[][]
@@ -268,7 +265,7 @@ export const register: Register = on => {
         ...textRow(frame, row, version),
       ])
     } else {
-      rows = [...withCompanion(shown, companion(pose, step, way, said, act)), ...(shown.folder ? [shown.folder] : [])]
+      rows = withCompanion(shown, companion(pose, step, way, said, act))
     }
     return <Box flexDirection="column">{rows.map(row => <Box>{draw(row, Text)}</Box>)}</Box>
   })

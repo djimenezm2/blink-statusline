@@ -1,5 +1,6 @@
 import { CARD_BAR_LENGTH, cardBar, CHART_LENGTH, chart, isFlat, lowBar, percentText, toneOf } from './bars'
 import { COMPANION_WIDTH } from './companion'
+import { fittingFolder } from './folder'
 import { shortTime } from './layout'
 import { ACCENT, CARD, cutEnd, label, LETTERS, onCard, plain, strong, widthOf } from './parts'
 import type { Part } from './parts'
@@ -13,16 +14,13 @@ const EFFORT = '#4cd7d7'
 const FAST = '#ffd77f'
 const LIMITS = [['5h', 'fiveHour'], ['7d', 'sevenDay']] as const
 
-/** The columns kept for the number of a plan limit, so the next card stays in its place until the last limit reaches 100% */
-const LIMIT_WIDTH = '99%'.length
-
 /** The columns of a plan limit with another one at its right, which leave two spaces after its number and one after 100% */
-const LIMIT_COLUMNS = '5h '.length + CARD_BAR_LENGTH + ' 99%  '.length
+const LIMIT_COLUMNS = '5h '.length + CARD_BAR_LENGTH + ' 100% '.length
 
-/** The columns the names of the session and the computer keep when they are cut, and the ones between them and the cards */
+/** The columns the names of the session and the computer keep when they are cut, and the ones between the cards and what goes at their right */
 const SHORTEST_SESSION = 6
 const SHORTEST_COMPUTER = 12
-const NAMES_GAP = 2
+const END_GAP = 2
 
 /** How many rows the cards take, two of figures between two of padding */
 const CARD_ROWS = 4
@@ -67,7 +65,7 @@ function limitRows({ percents, resets }: View): Card | undefined {
   if (known.length === 0) return undefined
   const columns = known.map(([name, key], i): Card => {
     const [percent, seconds] = [percents[key]!, resets[key]]
-    const used = [label(`${name} `), ...cardBar(percent), plain(' '), ...percentText(percent, lyingColor(percent), LIMIT_WIDTH)]
+    const used = [label(`${name} `), ...cardBar(percent), plain(' '), ...percentText(percent, lyingColor(percent))]
     const left = seconds === undefined ? '' : `↻ ${shortTime(seconds)}`
     const reset = [space(name.length + 1 + Math.floor((CARD_BAR_LENGTH - left.length) / 2)), label(left)]
     const width = i < known.length - 1 ? LIMIT_COLUMNS : widthOf(used)
@@ -120,39 +118,41 @@ const CLOCK = ['\u{f0150}', '◷'] as const
 /** Give the first way to write something that fits, or nothing */
 const fitting = (ways: Part[][], width: number): Part[] => ways.find(way => widthOf(way) <= width) ?? []
 
-/** Write the time with the weather at its right, or alone where both do not fit */
-function clockRow({ time, weather, hasFontIcons }: View, width: number): Part[] {
-  if (time === undefined) return []
-  const clock = [label(`${CLOCK[hasFontIcons ? 0 : 1]} `), strong(time)]
-  if (!weather) return fitting([clock], width)
-  const [icon, symbol, color] = SKIES[weather.sky]
-  return fitting([[...clock, label(' · '), { text: hasFontIcons ? icon : symbol, color }, strong(` ${weather.degrees}°`)], clock], width)
+/** Give the ways to write the city, with its country and alone, or how to choose one until the person does */
+function placeTexts({ place, isRemote }: View): string[] {
+  if (place === 'off') return []
+  if (place) return [[place.city, place.country].filter(part => part).join(', '), place.city]
+  // Over SSH the city of the connection is the one of the other computer, so it is written by hand
+  const command = `/blink weather ${isRemote ? '<city>' : 'here'}`
+  return [`Set your city with ${command}`, command]
 }
 
-/** Write the city with its country, or how to choose one until the person does */
-function placeRow({ time, place, isRemote }: View, width: number): Part[] {
-  if (time === undefined || place === 'off') return []
-  if (!place) {
-    // Over SSH the city of the connection is the one of the other computer, so it is written by hand
-    const command = `/blink weather ${isRemote ? '<city>' : 'here'}`
-    return fitting([[label(`Set your city with ${command}`)], [label(command)]], width)
-  }
-  return fitting([[label([place.city, place.country].filter(part => part).join(', '))], [label(place.city)]], width)
+/** Write the time, the weather and the city, leaving out the country, then the city and then the weather where they do not fit */
+function clockRow(view: View, width: number): Part[] {
+  const { time, weather, hasFontIcons } = view
+  if (time === undefined) return []
+  const divider = label(' · ')
+  const clock = [label(`${CLOCK[hasFontIcons ? 0 : 1]} `), strong(time)]
+  const [icon, symbol, color] = weather ? SKIES[weather.sky] : []
+  const now = weather ? [...clock, divider, { text: (hasFontIcons ? icon : symbol)!, color }, strong(` ${weather.degrees}°`)] : clock
+  return fitting([...placeTexts(view).map(place => [...now, divider, label(place)]), now, clock], width)
 }
 
 /** Place blocks with the same number of rows side by side */
 const beside = (blocks: Part[][][]): Part[][] =>
   Array.from({ length: CARD_ROWS }, (_, row) => blocks.flatMap((block, i) => (i === 0 ? block[row]! : [plain(' '), ...block[row]!])))
 
+/** The rows of the cards, with whether the companion fits beside them and whether the folder is in them */
+export type Cards = { rows: Part[][]; hasCompanion: boolean; hasFolder: boolean }
+
 /**
- * Place every card side by side and tell whether the companion fits beside them, or give undefined when the cards do
- * not fit in the given columns and rows
+ * Place every card side by side, or give undefined when they do not fit in the given columns and rows
  *
- * The names of the session and the computer go over them at the right edge, with the time, the weather and the city
- * below, which say less where they do not fit. In a narrower terminal the names are cut first, then the charts get
- * shorter, then the companion leaves and at last the names
+ * At the right edge go the names of the session and the computer, below them the time with the weather and the city,
+ * and in the last row the folder with its branch, which is left out where it does not fit even when it is cut. In a
+ * narrower terminal the names are cut first, then the charts get shorter, then the companion leaves and at last the names
  */
-export function fitCards(view: View, width: number, maxRows: number): { rows: Part[][]; hasCompanion: boolean } | undefined {
+export function fitCards(view: View, width: number, maxRows: number): Cards | undefined {
   if (maxRows < CARD_ROWS) return undefined
   const [model, limits] = [modelRows(view), limitRows(view)]
   const hasNames = view.session !== undefined || view.computer !== undefined
@@ -165,16 +165,18 @@ export function fitCards(view: View, width: number, maxRows: number): { rows: Pa
     ])
     const free = width - widthOf(rows[0]!) - (hasCompanion ? COMPANION_WIDTH + 1 : 0)
     if (free < 0) return undefined
-    const names = isNamed ? namesRow(view, free - NAMES_GAP) : []
+    const names = isNamed ? namesRow(view, free - END_GAP) : []
     if (!names) return undefined
-    const beyond = [names, clockRow(view, free - NAMES_GAP), placeRow(view, free - NAMES_GAP)]
-    if (beyond.every(row => row.length === 0)) return { rows, hasCompanion }
-    return { rows: rows.map((row, i) => [...row, space(free - widthOf(beyond[i] ?? [])), ...(beyond[i] ?? [])]), hasCompanion }
+    const folder = fitting([fittingFolder(view, free - END_GAP)], free - END_GAP)
+    const beyond = [names, clockRow(view, free - END_GAP), [], folder]
+    const hasFolder = folder.length > 0
+    if (beyond.every(row => row.length === 0)) return { rows, hasCompanion, hasFolder }
+    return { rows: rows.map((row, i) => [...row, space(free - widthOf(beyond[i]!)), ...beyond[i]!]), hasCompanion, hasFolder }
   }
   return form(CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, view.hasCompanion) ?? form(SHORT_CHART_LENGTH, false) ??
     form(SHORT_CHART_LENGTH, false, false)
 }
 
 /** Draw the companion at the left of the cards when it fits beside them */
-export const withCompanion = ({ rows, hasCompanion }: { rows: Part[][]; hasCompanion: boolean }, companion: Part[][]): Part[][] =>
+export const withCompanion = ({ rows, hasCompanion }: Cards, companion: Part[][]): Part[][] =>
   hasCompanion ? beside([companion, rows]) : rows

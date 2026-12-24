@@ -79,13 +79,14 @@ test('a number is as gray as the letters while its bar has nothing in use', asyn
   expect(colorsAt(9).slice(1, 3)).toEqual([green, green])
 })
 
-test('no card moves while the plan limits change, until one is used up', async () => {
+test('no card moves while the plan limits change, also when one is used up', async () => {
   const place = (view: View) => drawn(view)[1]!.indexOf('cpu')
   const resets = [540, 7260, 7140, 51780, 86340, 388800].map(left => ({ fiveHour: 540, sevenDay: left }))
-  const places = [0, 9, 10, 99].flatMap(percent => resets.map(reset => place(with7d(percent, { resets: reset }))))
+  const places = [0, 9, 10, 99, 100].flatMap(percent => resets.map(reset => place(with7d(percent, { resets: reset }))))
   expect(new Set(places).size).toBe(1)
   expect(place({ ...VIEW, percents: { ...VIEW.percents, fiveHour: 100 } })).toBe(places[0]!)
-  expect(place(with7d(100))).toBe(places[0]! + 1)
+  const alone = (sevenDay: number) => place({ ...VIEW, percents: { ...ONE_LIMIT, sevenDay } })
+  expect(alone(100)).toBe(alone(9))
 })
 
 test('the effort and the fast mode have a color of their own', async () => {
@@ -104,8 +105,9 @@ test('the gray letters can be read over the card', async () => {
 })
 
 test('a narrower terminal gets shorter charts first and then no companion', async () => {
-  const whole = widthOf(cards(VIEW, 160, 5, PET)![0]!)
-  const widths = [whole, whole - 1, whole - 6].map(width => widthOf(cards(VIEW, width, 5, PET)![0]!))
+  const cardsEnd = (width: number) => drawn(VIEW, width)[0]!.trimEnd().length
+  const whole = cardsEnd(160)
+  const widths = [whole, whole - 1, whole - 6].map(cardsEnd)
   expect(widths[0]! - widths[1]!).toBe(5)
   expect(widths[1]! - widths[2]!).toBe(COMPANION_WIDTH + 1)
   expect(drawn({ ...VIEW, hasCompanion: false })[1]).toMatch(/^ Opus/)
