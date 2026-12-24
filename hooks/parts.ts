@@ -12,7 +12,7 @@ export const ACCENT = '#afafff'
 /** The color behind the folder and the cards */
 export const CARD = '#303030'
 
-export const label = (text: string): Part => ({ text, color: '#8a8a8a' })
+export const label = (text: string): Part => ({ text, color: '#b2b2b2' })
 export const strong = (text: string): Part => ({ text, color: '#e4e4e4', isBold: true })
 
 /** Paint some parts with the color of the cards, except the ones that already have a color behind */

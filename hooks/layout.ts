@@ -1,4 +1,4 @@
-import { bar, percentText, stackedBar, YELLOW } from './bars'
+import { bar, percentText, stackedBar, tipOf, toneOf, YELLOW } from './bars'
 import { ACCENT, dim, plain, widthOf } from './parts'
 import type { Part } from './parts'
 import type { View } from '../types'
@@ -36,8 +36,8 @@ function modelCell({ model, effort, isFast }: View): Cell {
 /** Write a percentage with its bar, or a dash while it is not known */
 function barCell(icon: string, label: string, percent: number | undefined, length: number, textWidth?: number): Cell {
   if (percent === undefined) return [plain(`${icon} `), dim(`${label} —`)]
-  const drawn = length > 0 ? [...bar(percent, length), plain(' ')] : []
-  return [plain(`${icon} `), dim(`${label} `), ...drawn, ...percentText(percent, textWidth)]
+  const [drawn, color] = length > 0 ? [[...bar(percent, length), plain(' ')], tipOf(percent, length)] : [[], toneOf(percent)]
+  return [plain(`${icon} `), dim(`${label} `), ...drawn, ...percentText(percent, color, textWidth)]
 }
 
 /** Give the width of the longest percentage of the plan limits, so both are aligned without a wide space after them */
@@ -57,7 +57,7 @@ function limitCells({ percents, resets }: View, length: number): Cell[] {
 function machineCell({ percents }: View, keys: readonly ('ram' | 'swap' | 'cpu' | 'disk')[]): Cell {
   const known = keys.flatMap(key => {
     const percent = percents[key]
-    return percent === undefined ? [] : [[dim(`${key} `), ...stackedBar(percent), plain(' '), ...percentText(percent)]]
+    return percent === undefined ? [] : [[dim(`${key} `), ...stackedBar(percent), plain(' '), ...percentText(percent, toneOf(percent))]]
   })
   return known.flatMap((figure, i) => (i === 0 ? figure : [plain(' '), ...figure]))
 }

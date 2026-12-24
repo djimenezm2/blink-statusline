@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { bar, cardBar, lowBar, stackedBar } from './bars'
+import { bar, cardBar, lowBar, stackedBar, toneOf } from './bars'
 import { figureRow, FRAME_MS, FRAMES, ROWS, textRow } from './greeting'
 import { layout, shortTime } from './layout'
 import { busyBetween, parseDisk, parseMacos, parseMemory, parseTicks, takeReadings } from './machine'
@@ -48,24 +48,65 @@ test('figures Claude Code does not have yet are left out', async () => {
   expect(rows.join('')).not.toContain('cpu')
 })
 
-test('every lying bar is as long as its percentage, to the nearest half cell', async () => {
+test('the cell at the end of a lying bar gets nearer to the full tone as it fills up', async () => {
   for (const length of [6, 8, 10, 12, 16])
     for (let percent = 0; percent <= 100; percent += 1) {
       const drawings = [bar(percent, length), cardBar(percent, length, 'upper', false, '#262626'), cardBar(percent, length, 'lower', false, '#262626')]
-      for (const drawing of drawings) {
-        const [whole, half, free] = drawing.map(part => part.text.length)
-        expect(whole! + half! + free!).toBe(length)
-        expect(Math.abs(whole! + half! / 2 - (percent / 100) * length) <= 0.25 + 1e-9).toBe(true)
-      }
+      const used = (percent * length) / 100
+      for (const drawing of drawings) expect(drawing.map(part => part.text.length)).toEqual([Math.floor(used), Math.ceil(used) - Math.floor(used), length - Math.ceil(used)])
     }
-  const cells = (percent: number) => bar(percent, 12).map(part => part.text.length)
-  expect([0, 1, 5, 10, 95, 97, 99, 100].map(cells)).toEqual([[0, 0, 12], [0, 0, 12], [0, 1, 11], [1, 0, 11], [11, 1, 0], [11, 1, 0], [12, 0, 0], [12, 0, 0]])
+  const edge = (percent: number) => bar(percent, 10)[1]!
+  expect([91, 95, 96, 99].map(percent => edge(percent).color)).toEqual(['#ffafaf', '#ffafaf', '#ff7f7f', '#ff7f7f'])
+  expect([71, 75, 76, 79].map(percent => edge(percent).color)).toEqual(['#ffd7af', '#ffd7af', '#ffd77f', '#ffd77f'])
+  expect([1, 5, 6, 9].map(percent => edge(percent).color)).toEqual(['#afd7af', '#afd7af', '#7fd77f', '#7fd77f'])
+})
+
+test('only what reads as 100% fills a lying bar', async () => {
+  const cells = (percent: number) => bar(percent, 10).map(part => part.text.length)
+  expect([0, 90, 99, 99.4, 99.6, 100, 130].map(cells)).toEqual([[0, 0, 10], [9, 0, 1], [9, 1, 0], [9, 1, 0], [10, 0, 0], [10, 0, 0], [10, 0, 0]])
+})
+
+test('every tone keeps apart from the others in a terminal with 256 colors', async () => {
+  // Claude Code sends each channel as the nearest of six even steps, and the terminal draws those steps with these values
+  const STEPS = ['00', '5f', '87', 'af', 'd7', 'ff']
+  const drawnAs = (color: string) => `#${[1, 3, 5].map(i => STEPS[Math.round((parseInt(color.slice(i, i + 2), 16) / 255) * 5)]).join('')}`
+  expect([0, 30, 60, 70, 80, 85, 90, 95, 100].map(percent => drawnAs(toneOf(percent)))).toEqual([
+    '#afd7af', '#87d787', '#5faf5f', '#ffd7af', '#ffd787', '#ffaf5f', '#ffafaf', '#ff8787', '#ff5f5f',
+  ])
+})
+
+test('an upright bar gets nearer to the full tone as its figure gets nearer to the next color', async () => {
+  const tones = (percent: number) => [stackedBar(percent), lowBar(percent)].map(([part]) => part!.color)
+  const changes = [
+    [9, 23, '#afd7af'], [24, 46, '#7fd77f'], [47, 69, '#4caf4c'],
+    [70, 76, '#ffd7af'], [77, 83, '#ffd77f'], [84, 89, '#ffaf4c'],
+    [90, 93, '#ffafaf'], [94, 97, '#ff7f7f'], [98, 100, '#ff4c4c'],
+  ] as const
+  for (const [first, last, tone] of changes)
+    for (let percent = first; percent <= last; percent += 1) expect(tones(percent)).toEqual([tone, tone])
+})
+
+test('in the original style every number has the color of the end of its bar', async () => {
+  const colorOf = (row: Part[], figure: string) => row.find(part => part.text === figure)!.color
+  const figures: Percents = { context: 65, fiveHour: 0, sevenDay: 95, ram: 35, swap: 94, cpu: 42, disk: 71 }
+  for (const width of [220, 60]) {
+    const row = layout({ ...VIEW, percents: figures }, width, 5).flat()
+    expect(['35%', '94%', '42%', '71%'].map(figure => colorOf(row, figure))).toEqual(['#7fd77f', '#ff7f7f', '#7fd77f', '#ffd7af'])
+  }
+  const wide = layout({ ...VIEW, percents: figures }, 220, 5).flat()
+  for (const figure of ['65%', '95%']) {
+    const at = wide.findIndex(part => part.text === figure)
+    const last = wide.slice(0, at).reverse().find(part => /^▆+$/.test(part.text) && part.color !== '#3a3a3a')
+    expect(colorOf(wide, figure)).toBe(last!.color)
+  }
+  expect(colorOf(wide, '0%')).toBe('#afd7af')
 })
 
 test('every upright bar is as tall as its percentage, to the nearest step', async () => {
   const heights = ' ▁▂▃▄▅▆▇█'
-  for (let percent = 0; percent <= 100; percent += 1)
+  for (let percent = 9; percent <= 100; percent += 1)
     expect(Math.abs(heights.indexOf(text(lowBar(percent))) - (percent / 100) * 6) <= 0.5 + 1e-9).toBe(true)
+  for (let percent = 0; percent <= 8; percent += 1) expect(lowBar(percent)).toEqual([{ text: '▁', color: '#585858' }])
   expect([0, 1, 50, 100].map(percent => text(stackedBar(percent))).join('')).toBe('▁▁▃▆')
 })
 
