@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.1](https://github.com/djimenezm2/blink-statusline/compare/v1.10.0...v1.10.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* write a number in gray while its bar is gray ([#37](https://github.com/djimenezm2/blink-statusline/issues/37)) ([4cfc865](https://github.com/djimenezm2/blink-statusline/commit/4cfc865d36c01fdeaf4ad7233edea9a885ee40d8))
+
 ## [1.10.0](https://github.com/djimenezm2/blink-statusline/compare/v1.9.1...v1.10.0) (2026-12-24)
 
 
