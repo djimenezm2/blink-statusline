@@ -13,6 +13,7 @@ const SHORT_CHART_LENGTH = 10
 const EFFORT = '#4cd7d7'
 const FAST = '#ffd77f'
 const LIMITS = [['5h', 'fiveHour'], ['7d', 'sevenDay']] as const
+const MACHINE = [[['CPU', 'cpu'], ['SWP', 'swap']], [['RAM', 'ram'], ['DSK', 'disk']]] as const
 
 /** The columns of a plan limit with another one at its right, which leave two spaces after its number and one after 100% */
 const LIMIT_COLUMNS = '5h '.length + CARD_BAR_LENGTH + ' 100% '.length
@@ -56,7 +57,7 @@ function modelRows({ model, effort, isFast, seconds, cost, percents: { context }
   const name = [{ text: model, color: ACCENT, isBold: true }, ...(effort ? [{ text: ` ${effort}`, color: EFFORT }] : []), ...(isFast ? [{ text: ' fast', color: FAST }] : [])]
   const used = context === undefined ? [label('—')] : [...cardBar(context), plain(' '), ...percentText(context, lyingColor(context))]
   const time = seconds < 60 ? `${seconds}s` : shortTime(seconds)
-  return spread([[...name, plain(' ')], [label('ctx '), ...used]], [label(`${time} up`), label(`$${cost.toFixed(2)}`)])
+  return spread([[...name, plain(' ')], [label('CTX '), ...used]], [label(`${time} UP`), label(`$${cost.toFixed(2)}`)])
 }
 
 /** Write each plan limit over its time left, which goes in the middle of its bar, or undefined when Claude Code sends none */
@@ -76,11 +77,11 @@ function limitRows({ percents, resets }: View): Card | undefined {
 
 /** Write the processor over the memory and the swap over the disk, or undefined while none is known */
 function machineRows({ percents, history }: View, chartLength: number): Card | undefined {
-  const rows = ([['cpu', 'swap'], ['ram', 'disk']] as const).map(([moving, still]) => {
+  const rows = MACHINE.map(([[movingName, moving], [stillName, still]]) => {
     const [first, second] = [percents[moving], percents[still]]
     return [
-      ...(first === undefined ? [] : [label(`${moving} `), ...chart(history?.[moving] ?? [], chartLength), plain(' '), ...percentText(first, uprightColor(first))]),
-      ...(second === undefined ? [] : [label(` ${still} `), ...lowBar(second), plain(' '), ...percentText(second, uprightColor(second))]),
+      ...(first === undefined ? [] : [label(`${movingName} `), ...chart(history?.[moving] ?? [], chartLength), plain(' '), ...percentText(first, uprightColor(first))]),
+      ...(second === undefined ? [] : [label(` ${stillName} `), ...lowBar(second), plain(' '), ...percentText(second, uprightColor(second))]),
     ]
   }) as Card
   return rows.some(row => row.length > 0) ? rows : undefined
