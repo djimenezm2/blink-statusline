@@ -44,14 +44,20 @@ test('the cards are four rows as wide as each other, or nothing where they do no
 
 test('every figure is in the cards', async () => {
   const all = drawn(VIEW).join('\n')
-  for (const figure of ['Opus 5.6', 'high', '2h10m up', '31%', '$12.50', '40%', '↻ 1h10m', '88%', '↻ 4d12h', '41%', '53%', '19%', '49%'])
+  for (const figure of ['Opus 5.6', 'high', '2h10m UP', '31%', '$12.50', '40%', '↻ 1h10m', '88%', '↻ 4d12h', '41%', '53%', '19%', '49%'])
     expect(all).toContain(figure)
 })
 
 const with7d = (sevenDay: number, more: Partial<View> = {}) => ({ ...VIEW, percents: { ...VIEW.percents, fiveHour: sevenDay, sevenDay }, ...more })
 
+test('the names of the figures are in capitals and the plan limits are written as the times they are', async () => {
+  const all = drawn(VIEW).join('\n')
+  for (const name of [' UP ', ' CTX ', ' 5h ', ' 7d ', ' CPU ', ' RAM ', ' SWP ', ' DSK ']) expect(all).toContain(name)
+  expect(all).not.toMatch(/\b(up|ctx|cpu|ram|swap|disk)\b/)
+})
+
 test('every lying bar has ten cells, with both plan limits or with one', async () => {
-  for (const [view, names] of [[VIEW, ['ctx', '5h', '7d']], [{ ...VIEW, percents: ONE_LIMIT }, ['ctx', '7d']]] as const)
+  for (const [view, names] of [[VIEW, ['CTX', '5h', '7d']], [{ ...VIEW, percents: ONE_LIMIT }, ['CTX', '7d']]] as const)
     for (const name of names) expect(drawn(view).join('\n')).toMatch(new RegExp(`${name} [█-▏]{10} \\d`))
 })
 
@@ -80,7 +86,7 @@ test('a number is as gray as the letters while its bar has nothing in use', asyn
 })
 
 test('no card moves while the plan limits change, also when one is used up', async () => {
-  const place = (view: View) => drawn(view)[1]!.indexOf('cpu')
+  const place = (view: View) => drawn(view)[1]!.indexOf('CPU')
   const resets = [540, 7260, 7140, 51780, 86340, 388800].map(left => ({ fiveHour: 540, sevenDay: left }))
   const places = [0, 9, 10, 99, 100].flatMap(percent => resets.map(reset => place(with7d(percent, { resets: reset }))))
   expect(new Set(places).size).toBe(1)
@@ -100,7 +106,7 @@ test('the gray letters can be read over the card', async () => {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255).map(part => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05
   }
-  const { color, backgroundColor } = cards(VIEW, 160, 5, PET)!.flat().find(part => part.text === 'ctx ')!
+  const { color, backgroundColor } = cards(VIEW, 160, 5, PET)!.flat().find(part => part.text === 'CTX ')!
   expect(light(color!) / light(backgroundColor!) >= 4.5).toBe(true)
 })
 
@@ -128,7 +134,7 @@ test('the padding is half a row that leaves the color of the terminal outside th
 test('the bars of the machine have nothing behind and leave a gap to the ones above', async () => {
   const full = { ...VIEW, percents: { ...VIEW.percents, ram: 100, swap: 100, cpu: 100, disk: 100 }, history: { cpu: Array(15).fill(100), ram: Array(15).fill(100) } }
   for (const row of cards(full, 160, 5, PET)!.slice(1, 3)) {
-    const machine = row.slice(row.findIndex(part => /^(cpu|ram) $/.test(part.text)))
+    const machine = row.slice(row.findIndex(part => /^(CPU|RAM) $/.test(part.text)))
     const bars = machine.filter(part => /^[▁-█]$/.test(part.text))
     expect(bars.length).toBe(16)
     expect(bars.every(part => part.text === '▆' && part.backgroundColor === '#303030')).toBe(true)

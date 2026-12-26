@@ -7,8 +7,8 @@
 A status line for Claude Code that shows the model, the context, the plan limits, the cost, the folder and the machine, with bars that move smoothly and Blink, a small creature that says hello when a session opens. It has two styles. Every computer starts with the cards, where Blink stays as a companion:
 
 ```
-  ▄▀▀▄   Opus 5.6 high     2h10m up   5h ██████▍░░░ 64%  7d ████████▎░ 82%    cpu ▃▄▄▅▄▃▄▄▅▄▄▃▄▄▄ 45%  swap ▁  8%
- ▀▀▀▀▀▀  ctx ███▋░░░░░░ 36%  $12.50       ↻ 2h43m            ↻ 4d15h          ram ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂ 24%  disk ▄ 48%
+  ▄▀▀▄   Opus 5.6 high     2h10m UP   5h ██████▍░░░ 64%  7d ████████▎░ 82%    CPU ▃▄▄▅▄▃▄▄▅▄▄▃▄▄▄ 45%  SWP ▁  8%
+ ▀▀▀▀▀▀  CTX ███▋░░░░░░ 36%  $12.50       ↻ 2h43m            ↻ 4d15h          RAM ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂ 24%  DSK ▄ 48%
 ```
 
 At the right of the cards go the session with the computer, the time with the weather and the city, and the folder with its branch:
@@ -94,11 +94,11 @@ claude plugin update blink-statusline@claude-code-statusline
 | Figure | Meaning |
 | --- | --- |
 | 🤖 | The model, its effort, and `fast` when fast mode is on |
-| 🧠 ctx | How much of the context is in use |
+| 🧠 ctx, or CTX in the cards | How much of the context is in use |
 | ⏳ 5h, 📅 7d | How much of the plan limits is used and the time left until they start over, only when Claude Code sends them |
 | ⏱, 💰 | How long the session has been open and what it cost |
 | The last row beside the cards, or the one over the prompt | The folder and the branch, with staged `+`, modified `~` and untracked `?` files |
-| ram, swap, cpu, disk | How busy the computer is, read every second, and the disk every 30 seconds |
+| ram, swap, cpu, disk, or RAM, SWP, CPU, DSK in the cards | How busy the computer is, read every second, and the disk every 30 seconds |
 
 Colors are green under 70%, yellow from 70% and red from 90%. Each color goes from a light tone to a full one as the next color gets nearer. In the cards, the bars that lie down fill up little by little in one tone, and every number has the color of its bar, or gray while nothing of it is in use. In the original style the figures go in two rows, and the last cell of those bars is lighter while it fills up and gives its color to the number. Only 100% fills a whole lying bar. In a narrower terminal the bars get shorter and the figures move to more rows, and in a very narrow one the machine figures are left out.
 
