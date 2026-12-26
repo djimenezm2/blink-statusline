@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/djimenezm2/blink-statusline/compare/v1.11.1...v1.12.0) (2026-12-26)
+
+
+### Features
+
+* write the names of the figures in the cards in capitals ([#45](https://github.com/djimenezm2/blink-statusline/issues/45)) ([00fcf13](https://github.com/djimenezm2/blink-statusline/commit/00fcf1320ea9d49585c02d11dcd00586b17f29a7))
+
 ## [1.11.1](https://github.com/djimenezm2/blink-statusline/compare/v1.11.0...v1.11.1) (2026-12-24)
 
 
